@@ -199,8 +199,8 @@ function CrewlogRoutePinMixin:OnLoad()
   self.label = self:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
   self.label:SetPoint("CENTER", 0, 0)
   self.label:SetTextColor(0.03, 0.06, 0.07)
-  self:SetScript("OnEnter", self.OnMouseEnter)
-  self:SetScript("OnLeave", self.OnMouseLeave)
+  -- Hover only: the map wires OnEnter/OnLeave to OnMouseEnter/OnMouseLeave itself (and asserts that a pin set none).
+  if self.EnableMouseMotion then self:EnableMouseMotion(true) elseif self.EnableMouse then self:EnableMouse(true) end
 end
 
 -- Above every other pin on the map (the game's quest markers, other addons' pins), so the numbers can always be read.
