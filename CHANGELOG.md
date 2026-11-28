@@ -2,6 +2,9 @@
 
 What changed in the Crewlog app and addon, newest first.
 
+## 0.9.5 — 2026-11-29
+- Addon: opening the world map with a route picked no longer shows a script error, and the route's stops show their tasks when you hover them.
+
 ## 0.9.4 — 2026-11-28
 - Addon: the route on the in-game map shows three stops at a time, each with the way there along the ground: green to the next stop, blue to the one after, grey to the third. "Next 3 stops" in the compass menu's Route on map brings up the three after them.
 - Addon: an arrow on screen points to the route's next stop, with its name and distance in yards. Reach the stop and it moves on to the next; after the third the next three come up by themselves. Drag it where you like it, right-click to skip a stop, or turn it off with "Arrow to the next stop" in the same menu.
