@@ -2,6 +2,11 @@
 
 What changed in the Crewlog app and addon, newest first.
 
+## 0.9.7 — 2026-11-29
+- Addon: the three stops drawn on the map move along with the arrow: the stop it points to is always the green one, with the next two in blue and grey.
+- Addon: the route's lines stay on top of the map's own shading and markers instead of fading under them.
+- Addon: the arrow to the next stop is a plain arrowhead in the colour of its stop.
+
 ## 0.9.6 — 2026-11-29
 - Addon: the arrow to the next stop has a < and a > beside it to step back and forth through the route's stops; its tooltip follows the stop it points to.
 
