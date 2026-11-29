@@ -199,23 +199,21 @@ check(menu[#menu - 2].text == "Next 3 stops" and menu[#menu - 1].text == "Arrow 
 st.pos = { 0.70, 0.70 }
 check(ns.Arrow.tick() == "far" and select(2, ns.Route.target()) == 1, "far away: the arrow keeps pointing to 1")
 st.pos = { 0.102, 0.101 }
-check(ns.Arrow.tick() == "here" and select(2, ns.Route.target()) == 2 and window() == "1:1 2:2 3:3", "at stop 1: the arrow moves on to 2")
+check(ns.Arrow.tick() == "here" and select(2, ns.Route.target()) == 2 and window() == "2:1 3:2 4:3", "at stop 1: the arrow and the stops drawn move on to 2")
 ns.Route.reached()   -- ">": on to 3
+check(window() == "3:1 4:2 5:3" and select(2, ns.Route.target()) == 3, "\">\": 3 is the green one now")
 st.pos = { 0.30, 0.40 }
-check(ns.Arrow.tick() == "here" and window() == "4:1 5:2" and select(2, ns.Route.target()) == 4, "past the third: the next three come up")
-check(H.chat[#H.chat]:find("on to the next stops: 4 to 5", 1, true), "and says so")
+check(ns.Arrow.tick() == "here" and window() == "4:1 5:2" and select(2, ns.Route.target()) == 4, "at 3: on to 4 and 5")
 check(not ns.Route.hasMore() and routeMenu("Next 3 stops").hint == "no more stops", "nothing after 4-5")
 st.pos = nil
 check(ns.Arrow.tick() == "off", "out of the zone: just where to go")
 ns.Route.reached(); ns.Route.reached()
 check(ns.Route.target() == nil and window() == "" and H.chat[#H.chat]:find("last stop", 1, true), "the route done")
 ns.Route.back()
-check(window() == "3:1 4:2 5:3" and select(2, ns.Route.target()) == 5, "\"<\" after the end: back to the last stop")
+check(window() == "5:1" and select(2, ns.Route.target()) == 5, "\"<\" after the end: back to the last stop")
 ns.Route.back(); ns.Route.back()
-check(window() == "3:1 4:2 5:3" and select(2, ns.Route.target()) == 3, "\"<\" steps back through the stops drawn")
-ns.Route.back()
-check(window() == "1:1 2:2 3:3" and select(2, ns.Route.target()) == 2, "... and before them, back to the ones before")
-ns.Route.back(); ns.Route.back()
+check(window() == "3:1 4:2 5:3" and select(2, ns.Route.target()) == 3, "\"<\" steps back, the stops drawn with it")
+ns.Route.back(); ns.Route.back(); ns.Route.back()
 check(select(2, ns.Route.target()) == 1, "not before the first stop")
 
 ns.UI.RouteItem().children[1].run()   -- clear

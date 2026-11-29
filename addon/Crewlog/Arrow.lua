@@ -155,8 +155,8 @@ local function build()
     frame:SetPoint("TOP", UIParent, "TOP", 0, -140)
   end
   frame.arrow = frame:CreateTexture(nil, "ARTWORK")
-  frame.arrow:SetTexture("Interface\\Minimap\\MinimapArrow")
-  frame.arrow:SetSize(48, 48)
+  frame.arrow:SetTexture("Interface\\AddOns\\Crewlog\\media\\arrow")   -- white with a dark edge, tinted per stop
+  frame.arrow:SetSize(44, 44)
   frame.arrow:SetPoint("TOP", 0, 0)
   frame.back = stepButton("<", "RIGHT", -6, function() ns.Route.back() end, "Back to the stop before")
   frame.forward = stepButton(">", "LEFT", 6, function() ns.Route.reached() end, "On to the next stop")

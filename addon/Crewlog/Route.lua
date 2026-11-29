@@ -1,7 +1,7 @@
 -- A suggested route (the website's route map) on the world map, three stops at a time: the next three numbered stops,
 -- each with the way there along the ground (green to the first, blue to the second, grey to the third), and an arrow
--- (Arrow.lua) to the next one. Reaching a stop moves the arrow on; after the third the next three come up, or the
--- player picks "Next 3 stops". What to do at each stop is in its tooltip. Either a journal's route or the toon's own
+-- (Arrow.lua) to the next one. Reaching a stop (or the arrow's < and >) moves the arrow on and the stops drawn with it;
+-- "Next 3 stops" jumps three ahead. What to do at each stop is in its tooltip. Either a journal's route or the toon's own
 -- ("Just me", the toon page's map). The Crewlog app writes the routes into Crewlog_Inbox; which one to show is picked
 -- from the compass menu and kept per account (for "Just me" that is always the toon you're playing). Drawn only on the
 -- route's own zone map.
@@ -74,23 +74,23 @@ local function refresh()
 end
 
 -- Progress -----------------------------------------------------------------------------------------
--- The first stop drawn (from) and the one the arrow points to (at), kept per route: a new route (after a sync the
--- website plans again from where you are) starts over.
+-- The stop the arrow points to (at), kept per route: a new route (after a sync the website plans again from where you
+-- are) starts over. The stops drawn slide along with it: that stop and the two after it.
 
 local function signature(r)
   local a, b = r.stops[1], r.stops[#r.stops]
   return table.concat({ r.map or 0, #r.stops, a.place or "", a.x or 0, b.place or "", b.x or 0 }, "|")
 end
 
---- from, at (1-based stop indexes; #stops + 1 once the route is done) for the route shown; nil when none.
+--- from, at (1-based stop indexes; #stops + 1 once the route is done) for the route shown; nil when none. The first
+--- stop drawn is the one the arrow points to, so the two are the same.
 function Route.progress()
   local r = Route.current()
   if not r then return nil end
   local sig = signature(r)
-  if db.ui.routeSig ~= sig then db.ui.routeSig, db.ui.routeFrom, db.ui.routeAt = sig, 1, 1 end
-  local from = math.max(1, math.min(tonumber(db.ui.routeFrom) or 1, #r.stops + 1))
-  local at = math.max(from, math.min(tonumber(db.ui.routeAt) or from, from + Route.SHOWN - 1, #r.stops + 1))
-  return from, at
+  if db.ui.routeSig ~= sig then db.ui.routeSig, db.ui.routeFrom, db.ui.routeAt = sig, nil, 1 end
+  local at = math.max(1, math.min(tonumber(db.ui.routeAt) or 1, #r.stops + 1))
+  return at, at
 end
 
 --- The stops drawn now, up to three: { { stop, index, slot (1-3) }, ... }.
@@ -110,37 +110,24 @@ function Route.target()
   if r and at then return r.stops[at], at end
 end
 
-local function setProgress(from, at)
-  db.ui.routeFrom, db.ui.routeAt = from, at
+local function setProgress(at)
+  db.ui.routeAt = at
   refresh()
 end
 
---- The arrow's stop is reached (or skipped): point to the next one; after the third drawn, the next three come up.
+--- The arrow's stop is reached (or ">"): on to the next one, and the stops drawn move along.
 function Route.reached()
   local r = Route.current()
-  local from, at = Route.progress()
-  if not (from and r.stops[at]) then return end
-  local nxt = at + 1
-  if nxt > #r.stops then
-    setProgress(#r.stops + 1, #r.stops + 1)
-    say("that was the last stop of the route. Sync for a new one.")
-  elseif nxt >= from + Route.SHOWN then
-    setProgress(nxt, nxt)
-    say(string.format("on to the next stops: %d to %d.", nxt, math.min(nxt + Route.SHOWN - 1, #r.stops)))
-  else
-    setProgress(from, nxt)
-  end
+  local _, at = Route.progress()
+  if not (at and r.stops[at]) then return end
+  setProgress(at + 1)
+  if at + 1 > #r.stops then say("that was the last stop of the route. Sync for a new one.") end
 end
 
---- The arrow's "<": back to the stop before; before the first one drawn, the three before come up again.
+--- The arrow's "<": back to the stop before.
 function Route.back()
-  local from, at = Route.progress()
-  if not from then return end
-  if at > from then
-    setProgress(from, at - 1)
-  elseif from > 1 then
-    setProgress(math.max(1, from - Route.SHOWN), from - 1)
-  end
+  local _, at = Route.progress()
+  if at and at > 1 then setProgress(at - 1) end
 end
 
 --- Whether there are stops after the ones drawn now.
@@ -159,7 +146,7 @@ function Route.nextThree()
     return
   end
   local nxt = Route.progress() + Route.SHOWN
-  setProgress(nxt, nxt)
+  setProgress(nxt)
   say(string.format("stops %d to %d are on your map.", nxt, math.min(nxt + Route.SHOWN - 1, #r.stops)))
 end
 
@@ -262,6 +249,21 @@ function CrewlogRoutePinMixin:OnMouseLeave() GameTooltip:Hide() end
 -- The provider: pins for the stops drawn, the way to each on the map canvas (so it zooms with it). -----------------
 
 local lines = {}   -- { casing, core } per segment
+local layer        -- the frame the lines are drawn in, over the map canvas
+
+-- The lines get a frame of their own above everything the map draws (its explored-area overlays and quest markers
+-- are frames on the canvas, which would cover lines drawn on the canvas itself), just under our stop pins.
+local function lineLayer(map, canvas)
+  if not layer or layer:GetParent() ~= canvas then
+    layer = CreateFrame("Frame", nil, canvas)
+    layer:SetAllPoints(canvas)
+    if layer.EnableMouse then layer:EnableMouse(false) end
+    lines = {}
+  end
+  layer:SetFrameLevel(Route.topLevel(map) - 5)
+  layer:Show()
+  return layer
+end
 
 local function hideLines()
   for _, pair in ipairs(lines) do pair[1]:Hide(); pair[2]:Hide() end
@@ -293,7 +295,9 @@ end
 local function drawLines(map, stops, from)
   local canvas = map:GetCanvas()
   local w, h = canvas:GetWidth(), canvas:GetHeight()
-  if not canvas.CreateLine or w == 0 then return end
+  if w == 0 then return end
+  local holder = lineLayer(map, canvas)
+  if not holder.CreateLine then return end
   -- A coloured line on a black casing: it stands out on the map's yellow and tan.
   local n = 0
   for _, leg in ipairs(Route.legs(stops, from)) do
@@ -301,11 +305,11 @@ local function drawLines(map, stops, from)
     for _, seg in ipairs(leg[2]) do
       n = n + 1
       local pair = lines[n]
-      if not pair or pair[1]:GetParent() ~= canvas then
-        local casing = canvas:CreateLine(nil, "ARTWORK", nil, 1)
+      if not pair then
+        local casing = holder:CreateLine(nil, "ARTWORK", nil, 1)
         casing:SetThickness(6)
         casing:SetColorTexture(0.04, 0.03, 0.02, 0.85)
-        local core = canvas:CreateLine(nil, "ARTWORK", nil, 2)
+        local core = holder:CreateLine(nil, "ARTWORK", nil, 2)
         core:SetThickness(3)
         pair = { casing, core }
         lines[n] = pair
