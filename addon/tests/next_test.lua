@@ -90,6 +90,9 @@ check(tip[1]:find("Carl", 1, true) and tip[1]:find("7/10", 1, true) and tip[1]:f
 check(tip[2]:find("Brogg 1/3", 1, true), "journal crewmate with progress")
 check(tip[3]:find("Ashka", 1, true) and tip[3]:find("done", 1, true), "crewmate who has done it")
 check(#ns.Tooltips.lines(4641, me) == 0, "nobody: no lines")
+ns.Live.peers["Player-1-CARL"] = nil
+check(#ns.Tooltips.lines(789, "Player-1-OTHER") == 0, "a toon in none of the journals sees no journal crew")
+ns.Live.peers["Player-1-CARL"] = { name = "Carl", classId = 1, at = st.time, quests = { [789] = { title = "Sting of the Scorpid", o = { { h = 7, n = 10 } } } } }
 
 -- 3. The hook adds them to quest-link tooltips.
 GameTooltip.lines = {}

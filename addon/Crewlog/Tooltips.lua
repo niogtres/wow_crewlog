@@ -15,7 +15,8 @@ local function progressText(done, total, ready)
   return "on it"
 end
 
--- Lines for one quest: each crewmate who has it (live party first, then journal crew) or has done it.
+-- Lines for one quest: each crewmate who has it (live party first, then the journal crew of the toon you play,
+-- Crew.mates) or has done it.
 function Tips.lines(questId, myGuid)
   local out, seen = {}, { [myGuid or ""] = true }
   local Live = ns.Live
@@ -30,8 +31,8 @@ function Tips.lines(questId, myGuid)
     end
   end
   local data = inbox()
-  for _, j in ipairs((data and data.journals) or {}) do
-    for _, t in ipairs(j.toons or {}) do
+  do
+    for _, t in ipairs(ns.Crew.mates(data, myGuid)) do
       if not seen[t.guid] then
         for _, q in ipairs(t.quests or {}) do
           if q.id == questId then
