@@ -2,6 +2,11 @@
 
 What changed in the Crewlog app and addon, newest first.
 
+## 0.9.9 — 2026-11-29
+- Addon: the world map has a route bar in its bottom-left corner: pick which route to show, step through its stops with < and >, see where you are (2 of 7), or clear it.
+- Addon: the compass menu's Route on map is tidier: the routes to pick under Show, the arrow and the tracker sorting under Options with checkmarks, then Clear route. "Next 3 stops" is gone; < and > on the arrow or the map's bar step through the stops.
+- Addon: the arrow's < and > sit right beside it, and under the stop's name it shows how far along the route you are (2 of 7) with the distance.
+
 ## 0.9.8 — 2026-11-29
 - App and addon: "Sort quest tracker by route" in the compass menu's Route on map lists your watched quests in the order the route gets to them, starting at the arrow's stop, and follows along as you go. Off unless you turn it on.
 
