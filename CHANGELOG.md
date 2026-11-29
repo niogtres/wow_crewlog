@@ -2,6 +2,10 @@
 
 What changed in the Crewlog app and addon, newest first.
 
+## 0.9.11 — 2026-11-29
+- Addon: the arrow's < and > are round buttons, a gold ring on a dark face, easy to see on light ground too.
+- Addon: "Sort quest tracker by route" sorts the tracker each time you pick it, instead of being a setting. It also watches the quests in your log for the route's next three stops and puts them at the top, so they're in view even when the tracker can't fit everything.
+
 ## 0.9.10 — 2026-11-29
 - Addon: the arrow's < and > sit at either end of the line under it (2 of 7 · 900 yd), clear of the arrow as it turns.
 
