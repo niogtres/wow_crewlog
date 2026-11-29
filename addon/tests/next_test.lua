@@ -257,6 +257,11 @@ check(table.concat(watches, " ") == "791 792 900 793", "the arrow moving on leav
 routeMenu("Sort quest tracker by route").run()
 check(table.concat(watches, " ") == "792 791 900 793", "sorted again from the arrow's new stop")
 check(not ns.Route.sortTracker() and H.chat[#H.chat]:find("already in route order", 1, true), "already in order: says so")
+C_QuestLog.AddQuestWatch = function(id) table.insert(watches, 1, id) end   -- as Forever does: new watches on top
+watches = { 900, 793, 791, 792 }
+ns.Route.back()
+routeMenu("Sort quest tracker by route").run()
+check(table.concat(watches, " ") == "791 792 900 793", "a client that puts new watches on top still ends up in route order")
 five[1].quests, five[2].quests, five[3].quests = nil, nil, nil
 routeMenu("Clear route").run()
 check(db.ui.route == nil and db.ui.routeFrom == nil, "Clear route forgets where you were")

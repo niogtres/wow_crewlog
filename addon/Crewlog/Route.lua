@@ -185,7 +185,18 @@ function Route.sortTracker()
   for i, id in ipairs(want) do if watched[i] ~= id then same = false break end end
   if same then say("the quest tracker is already in route order."); return false end
   for _, id in ipairs(watched) do Q.RemoveQuestWatch(id) end
-  for _, id in ipairs(want) do Q.AddQuestWatch(id) end
+  -- Forever puts a newly watched quest at the top of the list (others at the bottom): watch the first two, see which
+  -- came out on top, and watch the rest so the list ends up in route order either way.
+  Q.AddQuestWatch(want[1])
+  if want[2] then
+    Q.AddQuestWatch(want[2])
+    if Q.GetQuestIDForQuestWatchIndex(1) == want[2] then
+      Q.RemoveQuestWatch(want[1]); Q.RemoveQuestWatch(want[2])
+      for i = #want, 1, -1 do Q.AddQuestWatch(want[i]) end
+    else
+      for i = 3, #want do Q.AddQuestWatch(want[i]) end
+    end
+  end
   local added = #want - #watched
   say("quest tracker sorted by the route, from the arrow's stop on" ..
     (added > 0 and string.format(" (now also watching %d quest%s for the next stops).", added, added == 1 and "" or "s") or "."))
