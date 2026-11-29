@@ -84,6 +84,10 @@ Kill → `QUEST_WATCH_UPDATE(788)` + `UNIT_QUEST_LOG_CHANGED` + `UI_INFO_MESSAGE
   caused no trouble so far.
 - **TOC file names:** a plain `<Name>.toc` with `## Interface: 16001` is all Crewlog ships, and it loads. Whether
   suffixes such as `_Mainline` or `_Vanilla` are honoured was never needed, so it's still untested.
+- **Quest watches:** `C_QuestLog.AddQuestWatch(id)` puts the quest at the **top** of the watch list
+  (`GetQuestIDForQuestWatchIndex(1)`), and the quest tracker shows the list in that order. There is no
+  `GetMaxNumQuestWatches`. Seen 2026-11-29 with 17 watches. `Route.sortTracker` checks which end new watches go to
+  rather than assuming.
 
 ## Still open
 
