@@ -2,6 +2,9 @@
 
 What changed in the Crewlog app and addon, newest first.
 
+## 0.9.13 — 2026-11-29
+- Addon: "Sort quest tracker by route" puts the next stop's quests at the top of the tracker, instead of at the bottom.
+
 ## 0.9.12 — 2026-11-29
 - Addon: a little more room around the arrow's < and > buttons.
 
