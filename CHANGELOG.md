@@ -2,6 +2,9 @@
 
 What changed in the Crewlog app and addon, newest first.
 
+## 0.9.6 — 2026-11-29
+- Addon: the arrow to the next stop has a < and a > beside it to step back and forth through the route's stops; its tooltip follows the stop it points to.
+
 ## 0.9.5 — 2026-11-29
 - Addon: opening the world map with a route picked no longer shows a script error, and the route's stops show their tasks when you hover them.
 
