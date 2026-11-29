@@ -32,11 +32,17 @@ function Crew.myQuests()
   return mine
 end
 
--- Crewmates (any toon in any of your journals other than the one you're playing), deduplicated.
+-- Crewmates: the other toons in the journals the toon you're playing is in, deduplicated. Journals of your other
+-- toons don't count: their crews aren't this toon's.
+local function inJournal(j, guid)
+  for _, t in ipairs(j.toons or {}) do if t.guid == guid then return true end end
+  return false
+end
+
 function Crew.mates(data, myGuid)
   local seen, list = {}, {}
   for _, j in ipairs((data and data.journals) or {}) do
-    for _, t in ipairs(j.toons or {}) do
+    for _, t in ipairs(inJournal(j, myGuid) and j.toons or {}) do
       if t.guid ~= myGuid and not seen[t.guid] then
         seen[t.guid] = true
         list[#list + 1] = t

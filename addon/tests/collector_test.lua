@@ -161,6 +161,9 @@ local inboxData = { generatedAt = 1, journals = {
 } }
 local mates = ns.Crew.mates(inboxData, me)
 check(#mates == 1 and mates[1].name == "Brogg", "crew excludes the toon you play and duplicates across journals")
+check(#ns.Crew.mates(inboxData, "Player-1-ALT") == 0, "a toon in none of the journals has no crew")
+check(#ns.Crew.mates({ journals = { { toons = { { guid = "Player-1-ZED", name = "Zed" } } } } }, me) == 0,
+  "journals this toon isn't in don't count")
 check(#ns.Crew.onQuest(inboxData, me, 789) == 1, "who else is on a quest")
 local text = table.concat(ns.Crew.lines(inboxData, me, { [789] = true }), "\n")
 check(text:find("Sting of the Scorpid", 1, true) and text:find("you too", 1, true), "crew window marks shared quests")
