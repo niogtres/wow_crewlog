@@ -2,6 +2,9 @@
 
 What changed in the Crewlog app and addon, newest first.
 
+## 0.9.10 — 2026-11-29
+- Addon: the arrow's < and > sit at either end of the line under it (2 of 7 · 900 yd), clear of the arrow as it turns.
+
 ## 0.9.9 — 2026-11-29
 - Addon: the world map has a route bar in its bottom-left corner: pick which route to show, step through its stops with < and >, see where you are (2 of 7), or clear it.
 - Addon: the compass menu's Route on map is tidier: the routes to pick under Show, the arrow and the tracker sorting under Options with checkmarks, then Clear route. "Next 3 stops" is gone; < and > on the arrow or the map's bar step through the stops.
