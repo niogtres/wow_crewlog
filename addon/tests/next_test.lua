@@ -200,7 +200,7 @@ st.pos = { 0.70, 0.70 }
 check(ns.Arrow.tick() == "far" and select(2, ns.Route.target()) == 1, "far away: the arrow keeps pointing to 1")
 st.pos = { 0.102, 0.101 }
 check(ns.Arrow.tick() == "here" and select(2, ns.Route.target()) == 2 and window() == "1:1 2:2 3:3", "at stop 1: the arrow moves on to 2")
-ns.Route.reached()   -- right-click: skip 2
+ns.Route.reached()   -- ">": on to 3
 st.pos = { 0.30, 0.40 }
 check(ns.Arrow.tick() == "here" and window() == "4:1 5:2" and select(2, ns.Route.target()) == 4, "past the third: the next three come up")
 check(H.chat[#H.chat]:find("on to the next stops: 4 to 5", 1, true), "and says so")
@@ -209,6 +209,14 @@ st.pos = nil
 check(ns.Arrow.tick() == "off", "out of the zone: just where to go")
 ns.Route.reached(); ns.Route.reached()
 check(ns.Route.target() == nil and window() == "" and H.chat[#H.chat]:find("last stop", 1, true), "the route done")
+ns.Route.back()
+check(window() == "3:1 4:2 5:3" and select(2, ns.Route.target()) == 5, "\"<\" after the end: back to the last stop")
+ns.Route.back(); ns.Route.back()
+check(window() == "3:1 4:2 5:3" and select(2, ns.Route.target()) == 3, "\"<\" steps back through the stops drawn")
+ns.Route.back()
+check(window() == "1:1 2:2 3:3" and select(2, ns.Route.target()) == 2, "... and before them, back to the ones before")
+ns.Route.back(); ns.Route.back()
+check(select(2, ns.Route.target()) == 1, "not before the first stop")
 
 ns.UI.RouteItem().children[1].run()   -- clear
 ns.UI.RouteItem().children[1].run()   -- and pick it again: from the start

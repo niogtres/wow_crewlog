@@ -132,6 +132,17 @@ function Route.reached()
   end
 end
 
+--- The arrow's "<": back to the stop before; before the first one drawn, the three before come up again.
+function Route.back()
+  local from, at = Route.progress()
+  if not from then return end
+  if at > from then
+    setProgress(from, at - 1)
+  elseif from > 1 then
+    setProgress(math.max(1, from - Route.SHOWN), from - 1)
+  end
+end
+
 --- Whether there are stops after the ones drawn now.
 function Route.hasMore()
   local r = Route.current()

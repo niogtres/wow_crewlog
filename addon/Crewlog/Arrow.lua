@@ -1,6 +1,6 @@
 -- The arrow to the route's next stop (Route.lua): a small frame on screen that turns toward the stop as you move and
--- turn, with its number, place and distance. Reaching the stop moves it on to the next. Drag to move it; right-click
--- skips the stop. Shown while a route is picked and "Arrow to the next stop" is on (compass menu).
+-- turn, with its number, place and distance. Reaching the stop moves it on to the next; the < and > beside it step back
+-- and forth through the stops. Drag to move it. Shown while a route is picked and "Arrow to the next stop" is on (compass menu).
 local ADDON, ns = ...
 local Arrow = {}
 ns.Arrow = Arrow
@@ -10,7 +10,7 @@ local MUTED = "|cff8FA39C"
 Arrow.REACHED_YARDS = 30       -- this close counts as there
 Arrow.REACHED_MAP = 0.8        -- ... in zone coordinates (0-100), when the game can't tell yards
 local EVERY = 0.1              -- seconds between updates
-local db, frame
+local db, frame, showTip
 
 function Arrow.on() return db ~= nil and db.ui.arrow ~= false end
 
@@ -75,6 +75,8 @@ function Arrow.tick()
   local from = Route.progress()
   local c = Route.COLORS[at - from + 1] or Route.COLORS[1]
   frame.title:SetText(GOLD .. stop.n .. ".|r " .. (stop.place or ""))
+  if frame.back then frame.back:SetAlpha(at > 1 and 1 or 0.35) end
+  if frame.tipStop ~= stop and GameTooltip.IsOwned and GameTooltip:IsOwned(frame) then showTip(frame) end   -- follows the arrow on
   local map, px, py, tx, ty = Arrow.positions(route, stop)
   if not map then
     frame.arrow:Hide()
@@ -103,15 +105,49 @@ local function savePosition()
   if point then db.ui.arrowPos = { point, rel, x, y } end
 end
 
+-- A "<" or ">" beside the arrow.
+local function stepButton(text, point, x, run, tip)
+  local b = CreateFrame("Button", nil, frame)
+  b:SetSize(24, 32)
+  b:SetPoint(point, frame.arrow, point == "RIGHT" and "LEFT" or "RIGHT", x, 0)
+  local label = b:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+  label:SetPoint("CENTER", 0, 0)
+  label:SetText(text)
+  b:RegisterForClicks("LeftButtonUp")
+  b:SetScript("OnClick", run)
+  b:SetScript("OnEnter", function(self)
+    label:SetTextColor(1, 1, 1)
+    GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+    GameTooltip:AddLine(tip, 1, 1, 1)
+    GameTooltip:Show()
+  end)
+  b:SetScript("OnLeave", function()
+    label:SetTextColor(0.89, 0.64, 0.10)
+    GameTooltip:Hide()
+  end)
+  label:SetTextColor(0.89, 0.64, 0.10)
+  return b
+end
+
+showTip = function(self)
+  local stop = ns.Route.target()
+  if not stop then return end
+  self.tipStop = stop
+  GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+  GameTooltip:AddLine(GOLD .. stop.n .. ".|r " .. (stop.place or ""), 1, 1, 1)
+  for _, t in ipairs(stop.tasks or {}) do GameTooltip:AddLine(t, 0.9, 0.93, 0.92, true) end
+  GameTooltip:AddLine(MUTED .. "Drag to move · < and > step through the stops|r", 1, 1, 1, true)
+  GameTooltip:Show()
+end
+
 local function build()
-  frame = CreateFrame("Button", "CrewlogArrowFrame", UIParent)
+  frame = CreateFrame("Frame", "CrewlogArrowFrame", UIParent)
   frame:SetSize(120, 84)
   frame:SetFrameStrata("MEDIUM")
   frame:SetMovable(true)
   frame:SetClampedToScreen(true)
   frame:EnableMouse(true)
   frame:RegisterForDrag("LeftButton")
-  frame:RegisterForClicks("RightButtonUp")
   local pos = db.ui.arrowPos
   if type(pos) == "table" and pos[1] then
     frame:SetPoint(pos[1], UIParent, pos[2] or pos[1], tonumber(pos[3]) or 0, tonumber(pos[4]) or 0)
@@ -122,22 +158,15 @@ local function build()
   frame.arrow:SetTexture("Interface\\Minimap\\MinimapArrow")
   frame.arrow:SetSize(48, 48)
   frame.arrow:SetPoint("TOP", 0, 0)
+  frame.back = stepButton("<", "RIGHT", -6, function() ns.Route.back() end, "Back to the stop before")
+  frame.forward = stepButton(">", "LEFT", 6, function() ns.Route.reached() end, "On to the next stop")
   frame.title = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
   frame.title:SetPoint("TOP", frame.arrow, "BOTTOM", 0, 0)
   frame.dist = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   frame.dist:SetPoint("TOP", frame.title, "BOTTOM", 0, -2)
   frame:SetScript("OnDragStart", function(self) self:StartMoving() end)
   frame:SetScript("OnDragStop", function(self) self:StopMovingOrSizing(); savePosition() end)
-  frame:SetScript("OnClick", function() ns.Route.reached() end)
-  frame:SetScript("OnEnter", function(self)
-    local stop = ns.Route.target()
-    if not stop then return end
-    GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
-    GameTooltip:AddLine(GOLD .. stop.n .. ".|r " .. (stop.place or ""), 1, 1, 1)
-    for _, t in ipairs(stop.tasks or {}) do GameTooltip:AddLine(t, 0.9, 0.93, 0.92, true) end
-    GameTooltip:AddLine(MUTED .. "Drag to move · right-click to skip this stop|r", 1, 1, 1, true)
-    GameTooltip:Show()
-  end)
+  frame:SetScript("OnEnter", showTip)
   frame:SetScript("OnLeave", function() GameTooltip:Hide() end)
   local wait = 0
   frame:SetScript("OnUpdate", function(_, elapsed)
