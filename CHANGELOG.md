@@ -2,6 +2,9 @@
 
 What changed in the Crewlog app and addon, newest first.
 
+## 0.9.8 — 2026-11-29
+- App and addon: "Sort quest tracker by route" in the compass menu's Route on map lists your watched quests in the order the route gets to them, starting at the arrow's stop, and follows along as you go. Off unless you turn it on.
+
 ## 0.9.7 — 2026-11-29
 - Addon: the three stops drawn on the map move along with the arrow: the stop it points to is always the green one, with the next two in blue and grey.
 - Addon: the route's lines stay on top of the map's own shading and markers instead of fading under them.
