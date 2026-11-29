@@ -1,5 +1,5 @@
 -- The arrow to the route's next stop (Route.lua): a small frame on screen that turns toward the stop as you move and
--- turn, with its number, place and distance. Reaching the stop moves it on to the next; the < and > beside it step back
+-- turn, with its number, place, how far along the route and distance. Reaching the stop moves it on to the next; the < and > beside it step back
 -- and forth through the stops. Drag to move it. Shown while a route is picked and "Arrow to the next stop" is on (compass menu).
 local ADDON, ns = ...
 local Arrow = {}
@@ -77,10 +77,11 @@ function Arrow.tick()
   frame.title:SetText(GOLD .. stop.n .. ".|r " .. (stop.place or ""))
   if frame.back then frame.back:SetAlpha(at > 1 and 1 or 0.35) end
   if frame.tipStop ~= stop and GameTooltip.IsOwned and GameTooltip:IsOwned(frame) then showTip(frame) end   -- follows the arrow on
+  local step = MUTED .. (Route.stepText() or "") .. " · |r"
   local map, px, py, tx, ty = Arrow.positions(route, stop)
   if not map then
     frame.arrow:Hide()
-    frame.dist:SetText(MUTED .. "in " .. (route.zone or "another zone") .. "|r")
+    frame.dist:SetText(step .. MUTED .. "in " .. (route.zone or "another zone") .. "|r")
     return "off"
   end
   local dist, angle, mapDist = Arrow.heading(map, px, py, tx, ty)
@@ -96,7 +97,7 @@ function Arrow.tick()
   else
     frame.arrow:Hide()   -- the game hides your facing (instances)
   end
-  frame.dist:SetText(dist and yards(dist) or string.format("%.0f%% of the map", mapDist))
+  frame.dist:SetText(step .. (dist and yards(dist) or string.format("%.0f%% of the map", mapDist)))
   return "far"
 end
 
@@ -108,7 +109,7 @@ end
 -- A "<" or ">" beside the arrow.
 local function stepButton(text, point, x, run, tip)
   local b = CreateFrame("Button", nil, frame)
-  b:SetSize(24, 32)
+  b:SetSize(18, 32)
   b:SetPoint(point, frame.arrow, point == "RIGHT" and "LEFT" or "RIGHT", x, 0)
   local label = b:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
   label:SetPoint("CENTER", 0, 0)
@@ -158,8 +159,9 @@ local function build()
   frame.arrow:SetTexture("Interface\\AddOns\\Crewlog\\media\\arrow")   -- white with a dark edge, tinted per stop
   frame.arrow:SetSize(44, 44)
   frame.arrow:SetPoint("TOP", 0, 0)
-  frame.back = stepButton("<", "RIGHT", -6, function() ns.Route.back() end, "Back to the stop before")
-  frame.forward = stepButton(">", "LEFT", 6, function() ns.Route.reached() end, "On to the next stop")
+  -- Close in: the arrowhead has some empty edge in its texture.
+  frame.back = stepButton("<", "RIGHT", 4, function() ns.Route.back() end, "Back to the stop before")
+  frame.forward = stepButton(">", "LEFT", -4, function() ns.Route.reached() end, "On to the next stop")
   frame.title = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
   frame.title:SetPoint("TOP", frame.arrow, "BOTTOM", 0, 0)
   frame.dist = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")

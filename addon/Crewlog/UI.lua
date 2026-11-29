@@ -99,32 +99,48 @@ function UI.MenuItems()
   }
 end
 
--- "Route on map": the toon's own route ("Just me") and one choice per journal that has a route, plus Clear. A submenu
--- in the game's own menu; the fallback menu lists the choices inline.
+-- "Route on map": which route to show (the toon's own, "Just me", and one per journal that has a route), then the
+-- options for it and Clear, in groups. A submenu in the game's own menu (and the world map's route bar opens the same);
+-- the fallback menu lists the entries inline. An entry is a route choice (radio), an option (isOn), a title, a
+-- divider or just something to run.
 function UI.RouteItem()
   local Route = ns.Route
-  local children = {}
+  local children = { { title = "Show" } }
   for _, j in ipairs(Route.journals()) do
     local key = j.key
-    children[#children + 1] = { text = j.title, hint = #j.route.stops .. " stops in " .. j.route.zone,
+    children[#children + 1] = { text = j.title, hint = #j.route.stops .. " stops in " .. j.route.zone, radio = true,
       isOn = function() return Route.selected() == key end,
       run = function() if Route.selected() == key then Route.clear() else Route.show(key) end end }
   end
-  if #children == 0 then
-    children[1] = { text = "No routes yet", hint = "sync with quests in your log", run = function()
+  if #children == 1 then
+    children[2] = { text = "No routes yet", hint = "sync with quests in your log", run = function()
       say("no route yet. Routes come from the Crewlog app after a sync (they need quests in one zone).")
     end }
   end
   if Route.selected() then
-    children[#children + 1] = { text = "Next 3 stops", hint = Route.hasMore() and "the three after these" or "no more stops",
-      run = function() Route.nextThree() end }
+    children[#children + 1] = { divider = true }
+    children[#children + 1] = { title = "Options" }
     children[#children + 1] = { text = "Arrow to the next stop", isOn = function() return ns.Arrow.on() end,
       run = function() ns.Arrow.setOn(not ns.Arrow.on()) end }
     children[#children + 1] = { text = "Sort quest tracker by route", isOn = function() return Route.trackerSorted() end,
       run = function() Route.setTrackerSorted(not Route.trackerSorted()) end }
+    children[#children + 1] = { divider = true }
     children[#children + 1] = { text = "Clear route", run = function() Route.clear() end }
   end
   return { text = "Route on map", children = children }
+end
+
+--- Fills one of the game's menus (a root or submenu description) with the route entries.
+function UI.FillRouteMenu(desc)
+  local close = function() return MenuResponse and MenuResponse.Close end
+  for _, c in ipairs(UI.RouteItem().children) do
+    local label = c.text and (c.text .. (c.hint and (" " .. MUTED .. c.hint .. "|r") or ""))
+    if c.divider then desc:CreateDivider()
+    elseif c.title then desc:CreateTitle(c.title)
+    elseif c.radio then desc:CreateRadio(label, c.isOn, function() c.run(); return close() end)   -- the options change with it
+    elseif c.isOn then desc:CreateCheckbox(c.text, c.isOn, c.run)
+    else desc:CreateButton(label, c.run) end
+  end
 end
 
 -- Flattens submenus for the fallback menu.
@@ -133,7 +149,7 @@ local function flat(items)
   for _, it in ipairs(items) do
     if it.children then
       for _, c in ipairs(it.children) do
-        out[#out + 1] = { text = it.text .. ": " .. c.text, hint = c.hint, isOn = c.isOn, run = c.run }
+        if c.text then out[#out + 1] = { text = it.text .. ": " .. c.text, hint = c.hint, isOn = c.isOn, run = c.run } end
       end
     else
       out[#out + 1] = it
@@ -151,11 +167,7 @@ function UI.Menu(anchor)
       root:CreateTitle("Crewlog")
       for _, it in ipairs(items) do
         if it.children then
-          local sub = root:CreateButton(it.text)
-          for _, c in ipairs(it.children) do
-            if c.isOn then sub:CreateRadio(c.text, c.isOn, c.run)
-            else sub:CreateButton(c.text, c.run) end
-          end
+          UI.FillRouteMenu(root:CreateButton(it.text))
         elseif it.isOn then root:CreateCheckbox(it.text, it.isOn, it.run)
         else root:CreateButton(it.text, it.run) end
       end

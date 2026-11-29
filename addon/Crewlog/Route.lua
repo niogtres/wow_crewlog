@@ -1,7 +1,7 @@
 -- A suggested route (the website's route map) on the world map, three stops at a time: the next three numbered stops,
 -- each with the way there along the ground (green to the first, blue to the second, grey to the third), and an arrow
--- (Arrow.lua) to the next one. Reaching a stop (or the arrow's < and >) moves the arrow on and the stops drawn with it;
--- "Next 3 stops" jumps three ahead. What to do at each stop is in its tooltip. Either a journal's route or the toon's own
+-- (Arrow.lua) to the next one. Reaching a stop (or < and > on the arrow or the map's route bar) moves the arrow on and
+-- the stops drawn with it. What to do at each stop is in its tooltip. Either a journal's route or the toon's own
 -- ("Just me", the toon page's map). The Crewlog app writes the routes into Crewlog_Inbox; which one to show is picked
 -- from the compass menu and kept per account (for "Just me" that is always the toon you're playing). Drawn only on the
 -- route's own zone map.
@@ -12,7 +12,7 @@ ns.Route = Route
 local GOLD = "|cffE3A21A"
 local MUTED = "|cff8FA39C"
 local TEMPLATE = "CrewlogRoutePinTemplate"
-local db, provider
+local db, provider, updateBar
 
 local function say(msg) DEFAULT_CHAT_FRAME:AddMessage(GOLD .. "[Crewlog]|r " .. msg) end
 local function inbox() return rawget(_G, "Crewlog_Inbox") end
@@ -72,6 +72,7 @@ local function refresh()
   if provider and provider:GetMap() then provider:RefreshAllData() end
   if ns.Arrow then ns.Arrow.update() end
   if Route.sortTracker then Route.sortTracker() end
+  if updateBar then updateBar() end
 end
 
 -- Progress -----------------------------------------------------------------------------------------
@@ -131,24 +132,13 @@ function Route.back()
   if at and at > 1 then setProgress(at - 1) end
 end
 
---- Whether there are stops after the ones drawn now.
-function Route.hasMore()
+--- Where the arrow is on the route, for the arrow and the map's bar: "2 of 7", "done" once past the last stop.
+function Route.stepText()
   local r = Route.current()
-  local from = Route.progress()
-  return from ~= nil and from + Route.SHOWN <= #r.stops
-end
-
---- "Next 3 stops": the three after the ones drawn now.
-function Route.nextThree()
-  local r = Route.current()
-  if not r then return end
-  if not Route.hasMore() then
-    say("there are no more stops on this route. Sync for a new one.")
-    return
-  end
-  local nxt = Route.progress() + Route.SHOWN
-  setProgress(nxt)
-  say(string.format("stops %d to %d are on your map.", nxt, math.min(nxt + Route.SHOWN - 1, #r.stops)))
+  local _, at = Route.progress()
+  if not (r and at) then return nil end
+  if at > #r.stops then return "done" end
+  return at .. " of " .. #r.stops
 end
 
 -- The quest tracker in route order (opt-in: "Sort quest tracker by route"). The tracker lists the watched quests in
@@ -398,8 +388,113 @@ local function makeProvider()
       end
     end
   end
-  function p:OnMapChanged() self:RefreshAllData() end
+  function p:OnMapChanged() self:RefreshAllData(); updateBar() end
   return p
+end
+
+-- The route bar on the world map (bottom left): which route is shown (click to pick another, the same entries as the
+-- compass menu), < where you are >, and Clear. Shown while there is a route to pick.
+
+--- What the bar shows: nil when there is no route to pick, else { title, step } (step nil when none is shown).
+function Route.barState()
+  if #Route.journals() == 0 then return nil end
+  local pick = Route.selected() and find(Route.selected())
+  if not (pick and Route.current()) then return { title = "Pick a route" } end
+  return { title = pick.title, step = Route.stepText() }
+end
+
+local bar
+local BAR_GOLD = { 0.89, 0.64, 0.10 }
+
+local function barButton(text, tip, run)
+  local b = CreateFrame("Button", nil, bar)
+  b:SetHeight(22)
+  b.label = b:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+  b.label:SetPoint("CENTER", 0, 0)
+  b.label:SetTextColor(BAR_GOLD[1], BAR_GOLD[2], BAR_GOLD[3])
+  b:RegisterForClicks("LeftButtonUp")
+  b:SetScript("OnClick", run)
+  b:SetScript("OnEnter", function(self)
+    self.label:SetTextColor(1, 1, 1)
+    GameTooltip:SetOwner(self, "ANCHOR_TOP")
+    GameTooltip:AddLine(tip, 1, 1, 1)
+    GameTooltip:Show()
+  end)
+  b:SetScript("OnLeave", function(self)
+    self.label:SetTextColor(BAR_GOLD[1], BAR_GOLD[2], BAR_GOLD[3])
+    GameTooltip:Hide()
+  end)
+  function b:SetLabel(t)
+    self.label:SetText(t)
+    self:SetWidth(math.max(18, (tonumber(self.label:GetStringWidth()) or 0) + 12))
+  end
+  b:SetLabel(text)
+  return b
+end
+
+local function openPicker(self)
+  if MenuUtil and MenuUtil.CreateContextMenu and ns.UI and ns.UI.FillRouteMenu then
+    MenuUtil.CreateContextMenu(self, function(_, root) ns.UI.FillRouteMenu(root) end)
+    return
+  end
+  -- No game menu: on to the next route (and from the last to none).
+  local list, pick = Route.journals(), Route.selected()
+  for i, j in ipairs(list) do
+    if j.key == pick then
+      if list[i + 1] then Route.show(list[i + 1].key) else Route.clear() end
+      return
+    end
+  end
+  if list[1] then Route.show(list[1].key) end
+end
+
+local function buildBar()
+  local host = WorldMapFrame.ScrollContainer or WorldMapFrame
+  bar = CreateFrame("Frame", "CrewlogRouteBar", host, "TooltipBackdropTemplate")
+  bar:SetHeight(30)
+  bar:SetPoint("BOTTOMLEFT", host, "BOTTOMLEFT", 8, 8)
+  bar:EnableMouse(true)
+  bar.pick = barButton("", "Pick the route to show", openPicker)
+  bar.back = barButton("<", "Back to the stop before", function() Route.back() end)
+  bar.step = bar:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+  bar.forward = barButton(">", "On to the next stop", function() Route.reached() end)
+  bar.clear = barButton("Clear", "Take the route off the map", function() Route.clear() end)
+end
+
+updateBar = function()
+  if not (WorldMapFrame and WorldMapFrame.IsShown and WorldMapFrame:IsShown()) then
+    if bar then bar:Hide() end
+    return
+  end
+  local state = Route.barState()
+  if not state then
+    if bar then bar:Hide() end
+    return
+  end
+  if not bar then buildBar() end
+  bar:SetFrameLevel(Route.topLevel(WorldMapFrame) + 20)   -- above the map's pins and our lines
+  bar.pick:SetLabel(MUTED .. "Route:|r " .. state.title)
+  local x = 8
+  local function place(w, width)
+    w:ClearAllPoints()
+    w:SetPoint("LEFT", bar, "LEFT", x, 0)
+    w:Show()
+    x = x + width + 4
+  end
+  place(bar.pick, tonumber(bar.pick:GetWidth()) or 80)
+  local shown = state.step ~= nil
+  for _, w in ipairs({ bar.back, bar.step, bar.forward, bar.clear }) do w:SetShown(shown) end
+  if shown then
+    local _, at = Route.progress()
+    bar.back:SetAlpha(at > 1 and 1 or 0.35)
+    bar.step:SetText(state.step)
+    place(bar.back, 18)
+    place(bar.step, tonumber(bar.step:GetStringWidth()) or 30)
+    place(bar.forward, 18)
+    place(bar.clear, tonumber(bar.clear:GetWidth()) or 40)
+  end
+  bar:SetWidth(x + 4)
+  bar:Show()
 end
 
 function Route.Start(database)
@@ -407,6 +502,10 @@ function Route.Start(database)
   if not (WorldMapFrame and WorldMapFrame.AddDataProvider and MapCanvasDataProviderMixin and CreateFromMixins) then return end
   provider = makeProvider()
   WorldMapFrame:AddDataProvider(provider)
+  if WorldMapFrame.HookScript then
+    WorldMapFrame:HookScript("OnShow", function() updateBar() end)
+    WorldMapFrame:HookScript("OnHide", function() updateBar() end)
+  end
 end
 
 --- Whether this game client can draw the route at all.

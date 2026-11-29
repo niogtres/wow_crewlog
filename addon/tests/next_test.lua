@@ -137,12 +137,16 @@ MenuUtil = { CreateContextMenu = function(_, gen)
   gen(nil, { CreateTitle = function(_, t) built[#built + 1] = "title:" .. t end,
              CreateButton = function(_, t) built[#built + 1] = "button:" .. t
                return { CreateRadio = function(_, r, isOn) built[#built + 1] = "radio:" .. r .. ":" .. tostring(isOn()) end,
+                        CreateTitle = function(_, t) built[#built + 1] = "subtitle:" .. t end,
+                        CreateDivider = function() built[#built + 1] = "divider" end,
+                        CreateCheckbox = function(_, t, isOn) built[#built + 1] = "subcheck:" .. t .. ":" .. tostring(isOn()) end,
                         CreateButton = function(_, b) built[#built + 1] = "sub:" .. b end } end,
              CreateCheckbox = function(_, t, isOn) built[#built + 1] = "check:" .. t .. ":" .. tostring(isOn()) end })
 end }
 check(ns.UI.Menu(UIParent) == "native", "the game's own menu when it exists")
-check(built[1] == "title:Crewlog" and built[5] == "button:Route on map" and built[6] == "radio:Tuesday crew:false"
-  and built[7] == "check:Member colours:true" and built[8] == "check:Markers over party:false", "native menu: title, buttons, route submenu, checkboxes with state: " .. table.concat(built, ","))
+check(built[1] == "title:Crewlog" and built[5] == "button:Route on map" and built[6] == "subtitle:Show"
+  and built[7]:find("^radio:Tuesday crew .*2 stops in Durotar.*:false$")
+  and built[8] == "check:Member colours:true" and built[9] == "check:Markers over party:false", "native menu: title, buttons, route submenu, checkboxes with state: " .. table.concat(built, ","))
 MenuUtil = nil
 
 -- The toon's own route ("Just me", the toon page's map) comes first; another toon's own route isn't offered.
@@ -157,13 +161,13 @@ Crewlog_Inbox.routes = {
 local routes = ns.Route.journals()
 check(#routes == 2 and routes[1].title == "Just me" and routes[1].key == ns.Route.SOLO and routes[2].title == "Tuesday crew",
   "own route first, then the journals")
-local item = ns.UI.RouteItem().children[1]
+local item = ns.UI.RouteItem().children[2]
 check(item.text == "Just me" and item.hint == "3 stops in Durotar" and not item.isOn(), "menu offers Just me")
 item.run()
 check(db.ui.route == ns.Route.SOLO and #ns.Route.current().stops == 3, "Just me shows the toon's own route")
 check(H.chat[#H.chat]:find("Your own route is on your map: 3 stop(s) in Durotar", 1, true), "says it's your own route")
-check(ns.UI.RouteItem().children[1].isOn(), "Just me ticked while shown")
-ns.UI.RouteItem().children[1].run()
+check(ns.UI.RouteItem().children[2].isOn(), "Just me ticked while shown")
+ns.UI.RouteItem().children[2].run()
 check(db.ui.route == nil and ns.Route.current() == nil, "picking it again clears it")
 Crewlog_Inbox.routes = nil
 check(#ns.Route.journals() == 1, "no own route without one from the app")
@@ -188,15 +192,18 @@ check(#ns.Route.legs({ { n = 1, x = 1, y = 1 } }, 1)[1][2] == 0, "no line to a f
 
 -- The arrow and the stops drawn move on as you get there.
 Crewlog_Inbox.routes = { [me] = { map = 1411, zone = "Durotar", stops = five } }
-ns.UI.RouteItem().children[1].run()
+ns.UI.RouteItem().children[2].run()
 local function window() local out = {} for _, w in ipairs(ns.Route.window()) do out[#out + 1] = w.index .. ":" .. w.slot end return table.concat(out, " ") end
 check(window() == "1:1 2:2 3:3" and select(2, ns.Route.target()) == 1, "starts with stops 1-3, the arrow on 1")
 check(H.chat[#H.chat]:find("three at a time, with an arrow", 1, true), "says how it works")
 local function routeMenu(text) for _, c in ipairs(ns.UI.RouteItem().children) do if c.text == text then return c end end end
 local menu = ns.UI.RouteItem().children
-check(menu[#menu - 3].text == "Next 3 stops" and menu[#menu - 2].text == "Arrow to the next stop" and menu[#menu - 2].isOn()
-  and menu[#menu - 1].text == "Sort quest tracker by route" and not menu[#menu - 1].isOn()
-  and menu[#menu].text == "Clear route", "menu: the routes, then next 3, the arrow, the tracker, clear")
+check(menu[1].title == "Show" and menu[#menu - 5].divider and menu[#menu - 4].title == "Options"
+  and menu[#menu - 3].text == "Arrow to the next stop" and menu[#menu - 3].isOn() and not menu[#menu - 3].radio
+  and menu[#menu - 2].text == "Sort quest tracker by route" and not menu[#menu - 2].isOn()
+  and menu[#menu - 1].divider and menu[#menu].text == "Clear route", "menu: the routes, then the options, then clear")
+check(ns.Route.stepText() == "1 of 5" and ns.Route.barState().title == "Just me" and ns.Route.barState().step == "1 of 5",
+  "the arrow and the map's bar say where you are")
 st.pos = { 0.70, 0.70 }
 check(ns.Arrow.tick() == "far" and select(2, ns.Route.target()) == 1, "far away: the arrow keeps pointing to 1")
 st.pos = { 0.102, 0.101 }
@@ -205,11 +212,12 @@ ns.Route.reached()   -- ">": on to 3
 check(window() == "3:1 4:2 5:3" and select(2, ns.Route.target()) == 3, "\">\": 3 is the green one now")
 st.pos = { 0.30, 0.40 }
 check(ns.Arrow.tick() == "here" and window() == "4:1 5:2" and select(2, ns.Route.target()) == 4, "at 3: on to 4 and 5")
-check(not ns.Route.hasMore() and routeMenu("Next 3 stops").hint == "no more stops", "nothing after 4-5")
+check(ns.Route.stepText() == "4 of 5", "4 of 5")
 st.pos = nil
 check(ns.Arrow.tick() == "off", "out of the zone: just where to go")
 ns.Route.reached(); ns.Route.reached()
 check(ns.Route.target() == nil and window() == "" and H.chat[#H.chat]:find("last stop", 1, true), "the route done")
+check(ns.Route.barState().step == "done", "the bar says done")
 ns.Route.back()
 check(window() == "5:1" and select(2, ns.Route.target()) == 5, "\"<\" after the end: back to the last stop")
 ns.Route.back(); ns.Route.back()
@@ -217,13 +225,11 @@ check(window() == "3:1 4:2 5:3" and select(2, ns.Route.target()) == 3, "\"<\" st
 ns.Route.back(); ns.Route.back(); ns.Route.back()
 check(select(2, ns.Route.target()) == 1, "not before the first stop")
 
-ns.UI.RouteItem().children[1].run()   -- clear
-ns.UI.RouteItem().children[1].run()   -- and pick it again: from the start
+ns.UI.RouteItem().children[2].run()   -- clear
+ns.UI.RouteItem().children[2].run()   -- and pick it again: from the start
 check(window() == "1:1 2:2 3:3", "a route picked again starts over")
-ns.Route.nextThree()
-check(window() == "4:1 5:2" and select(2, ns.Route.target()) == 4, "Next 3 stops")
-ns.Route.nextThree()
-check(window() == "4:1 5:2" and H.chat[#H.chat]:find("no more stops", 1, true), "no more after the last three")
+ns.Route.reached(); ns.Route.reached(); ns.Route.reached(); ns.Route.reached(); ns.Route.reached()
+check(ns.Route.stepText() == "done", "past the last stop: done")
 Crewlog_Inbox.routes[me].stops = { five[1], five[2], five[3], five[4] }
 check(window() == "1:1 2:2 3:3", "a new route from the app (after a sync) starts over")
 routeMenu("Arrow to the next stop").run()
@@ -295,6 +301,32 @@ SlashCmdList.CREWLOGWAY = nil; SLASH_CREWLOGWAY1 = nil
 SLASH_TOMTOM_WAY1 = "/way"
 check(Way.Start() == false and SlashCmdList.CREWLOGWAY == nil, "leaves /way to TomTom & co.")
 SLASH_TOMTOM_WAY1 = nil
+
+-- The route bar on the world map: shown while the map is open and there's a route to pick.
+do
+  local loose = { __index = function() return function(self) return self end end }
+  local mapShown, hooks = false, {}
+  MapCanvasDataProviderMixin = { GetMap = function() return nil end }
+  CreateFromMixins = function(...) local t = {} for _, m in ipairs({ ... }) do for k, v in pairs(m) do t[k] = v end end return t end
+  WorldMapFrame = setmetatable({ IsShown = function() return mapShown end, AddDataProvider = function() end,
+    HookScript = function(_, name, fn) hooks[name] = fn end }, loose)
+  ns.Route.Start(CrewlogDB)
+  Crewlog_Inbox.routes = { [me] = { map = 1411, zone = "Durotar", stops = five } }
+  mapShown = true
+  hooks.OnShow()
+  local bar = _G.CrewlogRouteBar
+  check(bar ~= nil and bar.pick.label.text:find("Pick a route", 1, true), "map open, no route shown: the bar offers to pick one")
+  bar.pick.scripts.OnClick(bar.pick)                     -- no game menu here: the first route
+  check(ns.Route.selected() == ns.Route.SOLO and bar.step.text == "1 of 5" and bar.pick.label.text:find("Just me", 1, true), "picked from the bar")
+  bar.forward.scripts.OnClick()
+  check(bar.step.text == "2 of 5", "> on the bar steps on")
+  bar.back.scripts.OnClick()
+  check(bar.step.text == "1 of 5", "< steps back")
+  bar.clear.scripts.OnClick()
+  check(ns.Route.selected() == nil and bar.pick.label.text:find("Pick a route", 1, true), "Clear on the bar")
+  Crewlog_Inbox.routes = nil
+  WorldMapFrame, MapCanvasDataProviderMixin, CreateFromMixins = nil, nil, nil
+end
 
 print(string.format("%d passed, %d failed", passed, failed))
 if failed > 0 then os.exit(1) end
