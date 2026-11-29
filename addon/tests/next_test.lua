@@ -200,8 +200,8 @@ local function routeMenu(text) for _, c in ipairs(ns.UI.RouteItem().children) do
 local menu = ns.UI.RouteItem().children
 check(menu[1].title == "Show" and menu[#menu - 5].divider and menu[#menu - 4].title == "Options"
   and menu[#menu - 3].text == "Arrow to the next stop" and menu[#menu - 3].isOn() and not menu[#menu - 3].radio
-  and menu[#menu - 2].text == "Sort quest tracker by route" and not menu[#menu - 2].isOn()
-  and menu[#menu - 1].divider and menu[#menu].text == "Clear route", "menu: the routes, then the options, then clear")
+  and menu[#menu - 2].divider and menu[#menu - 1].text == "Sort quest tracker by route" and not menu[#menu - 1].isOn
+  and menu[#menu].text == "Clear route", "menu: the routes, then the options, then sort (an action) and clear")
 check(ns.Route.stepText() == "1 of 5" and ns.Route.barState().title == "Just me" and ns.Route.barState().step == "1 of 5",
   "the arrow and the map's bar say where you are")
 st.pos = { 0.70, 0.70 }
@@ -244,15 +244,19 @@ C_QuestLog.AddQuestWatch = function(id) watches[#watches + 1] = id end
 local stopsQ = { five[1], five[2], five[3], five[4] }
 stopsQ[1].quests, stopsQ[2].quests, stopsQ[3].quests = { 791 }, { 792, 791 }, { 794 }
 Crewlog_Inbox.routes[me].stops = stopsQ
-check(table.concat(watches, " ") == "900 793 791 792", "not sorted until it's turned on")
+check(table.concat(watches, " ") == "900 793 791 792", "not sorted until it's picked")
 routeMenu("Sort quest tracker by route").run()
-check(routeMenu("Sort quest tracker by route").isOn() and table.concat(watches, " ") == "791 792 900 793",
-  "turned on: the route's quests first, in route order (794 isn't watched: not added), then the rest")
+check(table.concat(watches, " ") == "791 792 900 793" and H.chat[#H.chat]:find("sorted by the route", 1, true),
+  "sorted: the route's quests first, in route order (794 isn't watched: not added), then the rest")
+local inLog = function(id) return id == 794 or id == 795 end
+local order = ns.Route.trackerOrder({ stops = { { quests = { 791 } }, { quests = { 794 } }, { quests = { 792 } }, { quests = { 795 } } } },
+  1, { 900, 791, 792 }, inLog)
+check(table.concat(order, " ") == "791 794 792 900", "quests in the log for the next three stops are watched too, those further on aren't")
 ns.Route.reached()
-check(table.concat(watches, " ") == "792 791 900 793", "the arrow moves on: so does the order")
-check(not ns.Route.sortTracker(), "already in order: nothing changes")
+check(table.concat(watches, " ") == "791 792 900 793", "the arrow moving on leaves the tracker as it is")
 routeMenu("Sort quest tracker by route").run()
-check(not ns.Route.trackerSorted(), "and it can be turned off")
+check(table.concat(watches, " ") == "792 791 900 793", "sorted again from the arrow's new stop")
+check(not ns.Route.sortTracker() and H.chat[#H.chat]:find("already in route order", 1, true), "already in order: says so")
 five[1].quests, five[2].quests, five[3].quests = nil, nil, nil
 routeMenu("Clear route").run()
 check(db.ui.route == nil and db.ui.routeFrom == nil, "Clear route forgets where you were")

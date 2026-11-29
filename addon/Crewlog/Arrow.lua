@@ -106,27 +106,57 @@ local function savePosition()
   if point then db.ui.arrowPos = { point, rel, x, y } end
 end
 
--- A "<" or ">" at either end of the "2 of 7 · 900 yd" line (beside the arrow they'd be in the way of its turning).
+-- A "<" or ">" at either end of the "2 of 7 · 900 yd" line (beside the arrow they'd be in the way of its turning): a
+-- round button, a gold ring around a dark disc like the route's stops on the map, so it stands out on light ground too.
+local SIZE = 22
+local function disc(b, layer, inset, r, g, bl, a)
+  local t = b:CreateTexture(nil, layer)
+  t:SetPoint("TOPLEFT", inset, -inset)
+  t:SetPoint("BOTTOMRIGHT", -inset, inset)
+  t:SetColorTexture(r, g, bl, a)
+  if b.CreateMaskTexture then
+    local mask = b:CreateMaskTexture()
+    mask:SetAllPoints(t)
+    mask:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+    t:AddMaskTexture(mask)
+  end
+  return t
+end
+
 local function stepButton(text, point, x, run, tip)
   local b = CreateFrame("Button", nil, frame)
-  b:SetSize(18, 20)
+  b:SetSize(SIZE, SIZE)
   b:SetPoint(point, frame.dist, point == "RIGHT" and "LEFT" or "RIGHT", x, 0)
+  b.ring = disc(b, "BACKGROUND", 0, 0.89, 0.64, 0.10, 1)
+  b.face = disc(b, "ARTWORK", 2, 0.09, 0.15, 0.19, 0.95)
+  local nudge = text == "<" and -1 or 1   -- the chevron looks centred a pixel towards its point
   local label = b:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-  label:SetPoint("CENTER", 0, 0)
+  label:SetPoint("CENTER", nudge, 0)
   label:SetText(text)
+  local function look(hover)
+    if hover then
+      b.face:SetColorTexture(0.16, 0.27, 0.33, 0.95)
+      label:SetTextColor(1, 1, 1)
+    else
+      b.face:SetColorTexture(0.09, 0.15, 0.19, 0.95)
+      label:SetTextColor(0.89, 0.64, 0.10)
+    end
+  end
   b:RegisterForClicks("LeftButtonUp")
   b:SetScript("OnClick", run)
+  b:SetScript("OnMouseDown", function() label:SetPoint("CENTER", nudge + 1, -1) end)
+  b:SetScript("OnMouseUp", function() label:SetPoint("CENTER", nudge, 0) end)
   b:SetScript("OnEnter", function(self)
-    label:SetTextColor(1, 1, 1)
+    look(true)
     GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
     GameTooltip:AddLine(tip, 1, 1, 1)
     GameTooltip:Show()
   end)
   b:SetScript("OnLeave", function()
-    label:SetTextColor(0.89, 0.64, 0.10)
+    look(false)
     GameTooltip:Hide()
   end)
-  label:SetTextColor(0.89, 0.64, 0.10)
+  look(false)
   return b
 end
 
@@ -163,8 +193,8 @@ local function build()
   frame.title:SetPoint("TOP", frame.arrow, "BOTTOM", 0, 0)
   frame.dist = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   frame.dist:SetPoint("TOP", frame.title, "BOTTOM", 0, -2)
-  frame.back = stepButton("<", "RIGHT", -2, function() ns.Route.back() end, "Back to the stop before")
-  frame.forward = stepButton(">", "LEFT", 2, function() ns.Route.reached() end, "On to the next stop")
+  frame.back = stepButton("<", "RIGHT", -5, function() ns.Route.back() end, "Back to the stop before")
+  frame.forward = stepButton(">", "LEFT", 5, function() ns.Route.reached() end, "On to the next stop")
   frame:SetScript("OnDragStart", function(self) self:StartMoving() end)
   frame:SetScript("OnDragStop", function(self) self:StopMovingOrSizing(); savePosition() end)
   frame:SetScript("OnEnter", showTip)
