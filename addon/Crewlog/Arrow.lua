@@ -1,5 +1,5 @@
 -- The arrow to the route's next stop (Route.lua): a small frame on screen that turns toward the stop as you move and
--- turn, with its number, place, how far along the route and distance. Reaching the stop moves it on to the next; the < and > beside it step back
+-- turn, with its number, place, how far along the route and distance. Reaching the stop moves it on to the next; the < and > on that line step back
 -- and forth through the stops. Drag to move it. Shown while a route is picked and "Arrow to the next stop" is on (compass menu).
 local ADDON, ns = ...
 local Arrow = {}
@@ -106,12 +106,12 @@ local function savePosition()
   if point then db.ui.arrowPos = { point, rel, x, y } end
 end
 
--- A "<" or ">" beside the arrow.
+-- A "<" or ">" at either end of the "2 of 7 · 900 yd" line (beside the arrow they'd be in the way of its turning).
 local function stepButton(text, point, x, run, tip)
   local b = CreateFrame("Button", nil, frame)
-  b:SetSize(18, 32)
-  b:SetPoint(point, frame.arrow, point == "RIGHT" and "LEFT" or "RIGHT", x, 0)
-  local label = b:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+  b:SetSize(18, 20)
+  b:SetPoint(point, frame.dist, point == "RIGHT" and "LEFT" or "RIGHT", x, 0)
+  local label = b:CreateFontString(nil, "OVERLAY", "GameFontNormal")
   label:SetPoint("CENTER", 0, 0)
   label:SetText(text)
   b:RegisterForClicks("LeftButtonUp")
@@ -159,13 +159,12 @@ local function build()
   frame.arrow:SetTexture("Interface\\AddOns\\Crewlog\\media\\arrow")   -- white with a dark edge, tinted per stop
   frame.arrow:SetSize(44, 44)
   frame.arrow:SetPoint("TOP", 0, 0)
-  -- Close in: the arrowhead has some empty edge in its texture.
-  frame.back = stepButton("<", "RIGHT", 4, function() ns.Route.back() end, "Back to the stop before")
-  frame.forward = stepButton(">", "LEFT", -4, function() ns.Route.reached() end, "On to the next stop")
   frame.title = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
   frame.title:SetPoint("TOP", frame.arrow, "BOTTOM", 0, 0)
   frame.dist = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   frame.dist:SetPoint("TOP", frame.title, "BOTTOM", 0, -2)
+  frame.back = stepButton("<", "RIGHT", -2, function() ns.Route.back() end, "Back to the stop before")
+  frame.forward = stepButton(">", "LEFT", 2, function() ns.Route.reached() end, "On to the next stop")
   frame:SetScript("OnDragStart", function(self) self:StartMoving() end)
   frame:SetScript("OnDragStop", function(self) self:StopMovingOrSizing(); savePosition() end)
   frame:SetScript("OnEnter", showTip)
