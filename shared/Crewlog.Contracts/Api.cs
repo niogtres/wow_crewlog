@@ -116,9 +116,11 @@ public sealed record InboxRoute(int UiMapId, string Zone, IReadOnlyList<InboxSto
 /// A stop in a capital beyond the zone's map edge also carries the city's map and its coordinates there.
 /// Path (0.9.1+): the way here along the ground from the stop before (for the first stop, from where the route starts),
 /// as lines of x, y pairs in zone coordinates (a flight is a line of its own); null where the zone has no navigation
-/// grid.</summary>
+/// grid. Quests (0.9.8+): the IDs of the quests the stop's tasks are for, in task order (the addon can sort the quest
+/// tracker by the route).</summary>
 public sealed record InboxStop(int N, double X, double Y, string Place, IReadOnlyList<string> Tasks,
-    int? CityMap = null, double? CityX = null, double? CityY = null, IReadOnlyList<IReadOnlyList<double>>? Path = null);
+    int? CityMap = null, double? CityX = null, double? CityY = null, IReadOnlyList<IReadOnlyList<double>>? Path = null,
+    IReadOnlyList<int>? Quests = null);
 
 public sealed record InboxToon(string Guid, string Name, string OwnerName, int? Level, string? Class, string? Zone, bool Mine,
     IReadOnlyList<InboxQuest> Quests, DateTimeOffset UpdatedAt, IReadOnlyList<int>? Done = null);

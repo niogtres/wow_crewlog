@@ -194,8 +194,9 @@ check(window() == "1:1 2:2 3:3" and select(2, ns.Route.target()) == 1, "starts w
 check(H.chat[#H.chat]:find("three at a time, with an arrow", 1, true), "says how it works")
 local function routeMenu(text) for _, c in ipairs(ns.UI.RouteItem().children) do if c.text == text then return c end end end
 local menu = ns.UI.RouteItem().children
-check(menu[#menu - 2].text == "Next 3 stops" and menu[#menu - 1].text == "Arrow to the next stop" and menu[#menu - 1].isOn()
-  and menu[#menu].text == "Clear route", "menu: the routes, then next 3, the arrow, clear")
+check(menu[#menu - 3].text == "Next 3 stops" and menu[#menu - 2].text == "Arrow to the next stop" and menu[#menu - 2].isOn()
+  and menu[#menu - 1].text == "Sort quest tracker by route" and not menu[#menu - 1].isOn()
+  and menu[#menu].text == "Clear route", "menu: the routes, then next 3, the arrow, the tracker, clear")
 st.pos = { 0.70, 0.70 }
 check(ns.Arrow.tick() == "far" and select(2, ns.Route.target()) == 1, "far away: the arrow keeps pointing to 1")
 st.pos = { 0.102, 0.101 }
@@ -228,6 +229,25 @@ check(window() == "1:1 2:2 3:3", "a new route from the app (after a sync) starts
 routeMenu("Arrow to the next stop").run()
 check(not ns.Arrow.on() and not routeMenu("Arrow to the next stop").isOn(), "the arrow can be turned off")
 routeMenu("Arrow to the next stop").run()
+-- The quest tracker in route order (opt-in): the quests of the stops from the arrow's on, then the rest as they were.
+local watches = { 900, 793, 791, 792 }
+C_QuestLog.GetNumQuestWatches = function() return #watches end
+C_QuestLog.GetQuestIDForQuestWatchIndex = function(i) return watches[i] end
+C_QuestLog.RemoveQuestWatch = function(id) for i, w in ipairs(watches) do if w == id then table.remove(watches, i) return end end end
+C_QuestLog.AddQuestWatch = function(id) watches[#watches + 1] = id end
+local stopsQ = { five[1], five[2], five[3], five[4] }
+stopsQ[1].quests, stopsQ[2].quests, stopsQ[3].quests = { 791 }, { 792, 791 }, { 794 }
+Crewlog_Inbox.routes[me].stops = stopsQ
+check(table.concat(watches, " ") == "900 793 791 792", "not sorted until it's turned on")
+routeMenu("Sort quest tracker by route").run()
+check(routeMenu("Sort quest tracker by route").isOn() and table.concat(watches, " ") == "791 792 900 793",
+  "turned on: the route's quests first, in route order (794 isn't watched: not added), then the rest")
+ns.Route.reached()
+check(table.concat(watches, " ") == "792 791 900 793", "the arrow moves on: so does the order")
+check(not ns.Route.sortTracker(), "already in order: nothing changes")
+routeMenu("Sort quest tracker by route").run()
+check(not ns.Route.trackerSorted(), "and it can be turned off")
+five[1].quests, five[2].quests, five[3].quests = nil, nil, nil
 routeMenu("Clear route").run()
 check(db.ui.route == nil and db.ui.routeFrom == nil, "Clear route forgets where you were")
 Crewlog_Inbox.routes = nil

@@ -71,6 +71,7 @@ function Route.selected() return db and db.ui.route end
 local function refresh()
   if provider and provider:GetMap() then provider:RefreshAllData() end
   if ns.Arrow then ns.Arrow.update() end
+  if Route.sortTracker then Route.sortTracker() end
 end
 
 -- Progress -----------------------------------------------------------------------------------------
@@ -148,6 +149,55 @@ function Route.nextThree()
   local nxt = Route.progress() + Route.SHOWN
   setProgress(nxt)
   say(string.format("stops %d to %d are on your map.", nxt, math.min(nxt + Route.SHOWN - 1, #r.stops)))
+end
+
+-- The quest tracker in route order (opt-in: "Sort quest tracker by route"). The tracker lists the watched quests in
+-- the order they were watched, so they are watched again in this order: the quests of the stops from the arrow's on,
+-- as the route gets to them (the app sends each stop's quest IDs), then the other watched quests as they were. Only
+-- quests already watched; none added or dropped.
+
+--- The watched quests in route order. route: the route; at: the arrow's stop; watched: quest IDs as watched now.
+function Route.trackerOrder(route, at, watched)
+  local isWatched, seen, out = {}, {}, {}
+  for _, id in ipairs(watched) do isWatched[id] = true end
+  for i = at, #route.stops do
+    for _, id in ipairs(route.stops[i].quests or {}) do
+      if isWatched[id] and not seen[id] then seen[id] = true; out[#out + 1] = id end
+    end
+  end
+  for _, id in ipairs(watched) do
+    if not seen[id] then seen[id] = true; out[#out + 1] = id end
+  end
+  return out
+end
+
+function Route.trackerSorted() return db ~= nil and db.ui.sortTracker == true end
+
+function Route.setTrackerSorted(on)
+  db.ui.sortTracker = on or nil
+  if on then Route.sortTracker() end
+end
+
+--- Sorts the tracker for the route and stop shown now; true when it changed the order.
+function Route.sortTracker()
+  local Q = C_QuestLog
+  if not (Route.trackerSorted() and Q and Q.GetNumQuestWatches and Q.GetQuestIDForQuestWatchIndex and Q.AddQuestWatch and Q.RemoveQuestWatch) then return false end
+  if InCombatLockdown and InCombatLockdown() then return false end
+  local r = Route.current()
+  local _, at = Route.progress()
+  if not (r and at) then return false end
+  local watched = {}
+  for i = 1, Q.GetNumQuestWatches() do
+    local id = Q.GetQuestIDForQuestWatchIndex(i)
+    if id then watched[#watched + 1] = id end
+  end
+  local want = Route.trackerOrder(r, at, watched)
+  local same = true
+  for i, id in ipairs(want) do if watched[i] ~= id then same = false break end end
+  if same then return false end
+  for _, id in ipairs(watched) do Q.RemoveQuestWatch(id) end
+  for _, id in ipairs(want) do Q.AddQuestWatch(id) end
+  return true
 end
 
 function Route.show(key)

@@ -120,6 +120,8 @@ function UI.RouteItem()
       run = function() Route.nextThree() end }
     children[#children + 1] = { text = "Arrow to the next stop", isOn = function() return ns.Arrow.on() end,
       run = function() ns.Arrow.setOn(not ns.Arrow.on()) end }
+    children[#children + 1] = { text = "Sort quest tracker by route", isOn = function() return Route.trackerSorted() end,
+      run = function() Route.setTrackerSorted(not Route.trackerSorted()) end }
     children[#children + 1] = { text = "Clear route", run = function() Route.clear() end }
   end
   return { text = "Route on map", children = children }

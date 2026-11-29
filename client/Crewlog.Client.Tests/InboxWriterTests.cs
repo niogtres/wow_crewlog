@@ -30,7 +30,7 @@ public class InboxWriterTests
                 new InboxRoute(1411, "Durotar", [
                     new InboxStop(1, 42.9, 69.24, "Zureetha Fargaze", ["Pick up Vile Familiars (Brögg)"]),
                     new InboxStop(2, 45, 56, "Vile Familiar", ["Vile Familiar for Vile Familiars", "Turn in Sarkoth"], 1454, 80.77, 23.7,
-                        [[42.9, 69.2, 44.04, 62.5, 45, 56], [1, 2]]),
+                        [[42.9, 69.2, 44.04, 62.5, 45, 56], [1, 2]], [792, 790]),
                 ]),
                 [new InboxInStep("Player-1-A", "handin", 422, "Arugal's Folly (part 1)", 10, "Deathstalker Faerleia · Silverpine Forest (43.4, 40.9)",
                     "for Arugal's Folly (part 2) with Tawkin")]),
@@ -74,6 +74,10 @@ public class InboxWriterTests
             Assert.Equal(1411, route["map"].AsInt());
             var stops = route["stops"].AsTable()!;
             Assert.Equal("Zureetha Fargaze", stops[1].AsTable()!["place"].AsString());
+            var stopQuests = stops[2].AsTable()!["quests"].AsTable()!;                 // the stop's quests, for the tracker
+            Assert.Equal(792, stopQuests[1].AsInt());
+            Assert.Equal(790, stopQuests[2].AsInt());
+            Assert.True(stops[1].AsTable()!["quests"].IsNil);
             Assert.Contains("x = 42.9, y = 69.2", File.ReadAllText(path));               // invariant decimals, one place
             Assert.Equal(1454, stops[2].AsTable()!["cityMap"].AsInt());                 // a stop in Orgrimmar, off Durotar's map
             Assert.Contains("cx = 80.8, cy = 23.7", File.ReadAllText(path));
