@@ -26,4 +26,5 @@ Route.lua
 Route.xml
 Arrow.lua
 UI.lua
+Bar.lua
 Core.lua

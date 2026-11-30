@@ -51,6 +51,7 @@ frame:SetScript("OnEvent", function(_, event, ...)
     ns.Givers.Start(db, C.guid())
     ns.Route.Start(db)
     ns.Arrow.Start(db)
+    ns.Bar.Start(db)
     return
   end
   if event == "PLAYER_REGEN_ENABLED" then UI.OnCombatEnded() return end
@@ -75,6 +76,7 @@ local HELP = {
   { "/cl turnin", "turn in quests (waits for crewmates on the same quest)" },
   { "/cl quiet", "at vendors and quest givers, only tell me when something needs me" },
   { "/cl tips", "your crew on quest tooltips, on or off" },
+  { "/cl bar", "the Crewlog hotbar: Sync now and three buttons you choose" },
   { "/cl minimap", "hide or show the minimap button" },
   { "/cl debug", "sync details and an echo of every event" },
 }
@@ -99,9 +101,9 @@ local function status()
   say(string.format("group: %s · crewmate colours %s · markers %s · crew upload %s",
     ns.Live.channel() and (fresh .. " with Crewlog, live" .. (#live > fresh and (", " .. (#live - fresh) .. " gone quiet") or "")) or "not in a group",
     onOff(db.ui.colors), onOff(db.ui.markers), ns.Live.relayOn() and ("on (" .. relayed .. " waiting)") or "off"))
-  say(string.format("at vendors: sell grey items %s · repair %s · at quest givers: accept %s · turn in %s · quiet %s · crew on quest tooltips %s",
+  say(string.format("at vendors: sell grey items %s · repair %s · at quest givers: accept %s · turn in %s · quiet %s · crew on quest tooltips %s · hotbar %s",
     onOff(ns.Vendor.junkOn()), onOff(ns.Vendor.repairOn()), onOff(ns.Givers.acceptOn()), onOff(ns.Givers.turnInOn()), onOff(UI.quietOn()),
-    onOff(ns.Tooltips.on())))
+    onOff(ns.Tooltips.on()), onOff(ns.Bar.on())))
   say("this toon's progress " .. (ns.Live.key() and "may be uploaded by crewmates (allowed on the website)" or "is uploaded only by you"))
 end
 
@@ -126,6 +128,7 @@ local TOGGLES = {
   turnin = function() ns.Givers.setTurnIn(not ns.Givers.turnInOn()) end,
   quiet = function() UI.setQuiet(not UI.quietOn()) end,
   tips = function() ns.Tooltips.setOn(not ns.Tooltips.on()) end,
+  bar = function() ns.Bar.setOn(not ns.Bar.on()) end,
   minimap = function() UI.SetMinimapShown(db.ui.hideMinimap == true) end,
 }
 TOGGLES.colours = TOGGLES.colors

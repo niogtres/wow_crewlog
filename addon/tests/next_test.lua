@@ -14,7 +14,7 @@ H.addQuest(789, "Sting of the Scorpid", 3, { { 2, 10, false, "item", "Scorpid Wo
 st.map = 1411 -- Durotar
 CrewlogDB = nil
 
-local ns = H.load("Crewlog", { "Util.lua", "Sign.lua", "Store.lua", "Harvest.lua", "Collector.lua", "Live.lua", "Crew.lua", "Next.lua", "Tooltips.lua", "Way.lua", "Vendor.lua", "Givers.lua", "Route.lua", "Arrow.lua", "UI.lua", "Core.lua" })
+local ns = H.load("Crewlog", { "Util.lua", "Sign.lua", "Store.lua", "Harvest.lua", "Collector.lua", "Live.lua", "Crew.lua", "Next.lua", "Tooltips.lua", "Way.lua", "Vendor.lua", "Givers.lua", "Route.lua", "Arrow.lua", "UI.lua", "Bar.lua", "Core.lua" })
 H.fire("ADDON_LOADED", "Crewlog")
 H.fire("PLAYER_LOGIN")
 H.advance(1)
@@ -149,7 +149,7 @@ local db = CrewlogDB
 local items = ns.UI.MenuItems()
 local names = {}
 for _, it in ipairs(items) do names[#names + 1] = it.text end
-check(table.concat(names, ",") == "Sync now,Crew window,Next up,Route on map,Crew,At vendors,At quest givers,Hide minimap button", "menu items: " .. table.concat(names, ","))
+check(table.concat(names, ",") == "Sync now,Crew window,Next up,Route on map,Crew,At vendors,At quest givers,Hotbar,Hide minimap button", "menu items: " .. table.concat(names, ","))
 local kind, frame = ns.UI.Menu(UIParent)                       -- no MenuUtil in the harness: our own menu
 -- A row of the fallback menu by its label (headings and notes have no item to run).
 local function row(f, text, any)
@@ -436,6 +436,35 @@ do
   check(ns.Route.selected() == nil and bar.pick.label.text:find("Pick a route", 1, true), "Clear on the bar")
   Crewlog_Inbox.routes = nil
   WorldMapFrame, MapCanvasDataProviderMixin, CreateFromMixins = nil, nil, nil
+end
+
+-- The hotbar: off until turned on; Sync now plus three buttons, each chosen from a list and remembered.
+do
+  local Bar, db = ns.Bar, CrewlogDB
+  check(not Bar.on() and Bar.frame() == nil, "hotbar: off, and not built, to start with")
+  Bar.setOn(true)
+  check(Bar.on() and Bar.frame() ~= nil and db.ui.bar == true, "hotbar: on from its setter")
+  check(Bar.slot(1).id == "crew" and Bar.slot(2).id == "next" and Bar.slot(3).id == "nextstop", "hotbar: Crew window, Next up and Next stop to start with")
+  Bar.setSlot(2, "tips")
+  check(Bar.slot(2).id == "tips" and db.ui.barSlots[2] == "tips" and db.ui.barSlots[1] == "crew", "hotbar: a chosen action is remembered")
+  Bar.setSlot(3, "no-such-action")
+  check(Bar.slot(3).id == "nextstop", "hotbar: an unknown action is ignored")
+  local frame = Bar.frame()
+  local before = ns.Tooltips.on()
+  frame.slots[2].scripts.OnClick(frame.slots[2], "LeftButton")
+  check(ns.Tooltips.on() == not before, "hotbar: a click runs the button's action")
+  frame.slots[2].scripts.OnClick(frame.slots[2], "LeftButton")
+  frame.slots[1].scripts.OnClick(frame.slots[1], "RightButton")   -- no game menu here: the next action in the list
+  check(Bar.slot(1).id == "next", "hotbar: right-click without the game's menu moves on to the next action")
+  local reloads = H.reloads
+  frame.sync.scripts.OnClick(frame.sync, "LeftButton")
+  check(H.reloads == reloads + 1, "hotbar: the first button syncs")
+  local items = {}
+  for _, it in ipairs(ns.UI.MenuItems()) do items[it.text] = it end
+  items["Hotbar"].run()
+  check(not Bar.on() and db.ui.bar == nil, "hotbar: the menu turns it off")
+  SlashCmdList.CREWLOG("bar")
+  check(Bar.on(), "hotbar: /cl bar turns it back on")
 end
 
 print(string.format("%d passed, %d failed", passed, failed))

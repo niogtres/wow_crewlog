@@ -84,6 +84,8 @@ function UI.MenuItems()
     } },
     UI.VendorItem(),
     UI.GiversItem(),
+    { text = "Hotbar", hint = "A small bar with Sync now and three buttons you choose (right-click one). Drag it anywhere.",
+      isOn = function() return ns.Bar.on() end, run = function() ns.Bar.setOn(not ns.Bar.on()) end },
     { text = "Hide minimap button", hint = "/cl minimap brings it back", run = function() UI.SetMinimapShown(false) end },
   }
 end
