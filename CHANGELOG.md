@@ -2,6 +2,9 @@
 
 What changed in the Crewlog app and addon, newest first.
 
+## 0.9.17 — 2026-11-30
+- Addon: where the route on the map takes the same road there and back, that stretch shows both legs' colours in turn instead of one hiding the other.
+
 ## 0.9.16 — 2026-11-30
 - Addon: member colours and markers over party sit in a Party submenu of the compass menu.
 - App: "Open journals on the website" in the Journals window goes to your journals.
