@@ -2,6 +2,9 @@
 
 What changed in the Crewlog app and addon, newest first.
 
+## 0.9.20 — 2026-11-30
+- Website and addon: a suggested route also picks up the quests its own turn-ins open, right after handing those in, so it carries on where a quest chain goes on (with Pick-ups along the way on).
+
 ## 0.9.19 — 2026-11-30
 - Addon: the compass menu has a Crew submenu: crew on quest tooltips, uploading your crew's progress, and crewmate colours and markers. The window is Crew window, and the addon says crew for your people and group for whoever you're grouped with.
 
