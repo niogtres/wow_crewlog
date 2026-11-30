@@ -51,7 +51,7 @@ internal sealed class JournalsWindow : Form
         var web = new Button { Text = "Open journals on the website", AutoSize = true };
         var refresh = new Button { Text = "Refresh", AutoSize = true };
         close.Click += (_, _) => Close();
-        web.Click += (_, _) => Open(_site + "/home#journals-title");
+        web.Click += (_, _) => Open(_site + "/journals");
         refresh.Click += async (_, _) => await LoadAsync();
         buttons.Controls.AddRange([close, web, refresh]);
         CancelButton = close;
