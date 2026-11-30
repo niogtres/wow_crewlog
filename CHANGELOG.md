@@ -2,6 +2,9 @@
 
 What changed in the Crewlog app and addon, newest first.
 
+## 0.9.15 — 2026-11-30
+- Addon: At quest givers in the compass menu can accept the quests a quest giver offers you and turn in finished ones, and says in chat what it did. A turn-in waits while a crewmate on the same quest isn't done yet, so your crew stays in step: Crewlog says who you're waiting for, and Complete is yours to click. Group, PvP, escort and shared quests, low-level ones nobody in your crew has, hand-ins that cost gold or items, and a choice of rewards stay yours. Both are off unless you turn them on (also /cl accept and /cl turnin); hold Shift as you talk to a quest giver to do it yourself.
+
 ## 0.9.14 — 2026-11-30
 - Addon: At vendors in the compass menu can sell your grey items and repair your gear with your own gold as you open a vendor, and says in chat what it did. Both are off unless you turn them on (also /cl junk and /cl repair); hold Shift as you open a vendor to do it yourself.
 - Addon: the compass tooltip's Crew and the crew lines on quest tooltips show only the toons in the journals of the toon you're playing.
