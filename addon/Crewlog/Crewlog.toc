@@ -21,6 +21,7 @@ Next.lua
 Tooltips.lua
 Way.lua
 Vendor.lua
+Givers.lua
 Route.lua
 Route.xml
 Arrow.lua

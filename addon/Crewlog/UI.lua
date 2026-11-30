@@ -93,6 +93,7 @@ function UI.MenuItems()
           or "party upload off: your syncs carry only your own toons.")
       end },
     UI.VendorItem(),
+    UI.GiversItem(),
     { text = "Hide minimap button", hint = "/cl minimap brings it back", run = function()
         UI.SetMinimapShown(false)
         say("minimap button hidden. |cffF2C25B/cl minimap|r shows it again.")
@@ -138,6 +139,18 @@ function UI.VendorItem()
     { text = "Sell grey items", isOn = function() return V.junkOn() end, run = function() V.setJunk(not V.junkOn()) end },
     { text = "Repair with your gold", isOn = function() return V.repairOn() end, run = function() V.setRepair(not V.repairOn()) end },
     { title = "Hold Shift as you open it to do it yourself" },
+  } }
+end
+
+-- "At quest givers": accepting and turning in quests (Givers.lua), each opt-in.
+function UI.GiversItem()
+  local G = ns.Givers
+  return { text = "At quest givers", children = {
+    { title = "As you talk to a quest giver" },
+    { text = "Accept quests", isOn = function() return G.acceptOn() end, run = function() G.setAccept(not G.acceptOn()) end },
+    { text = "Turn in quests", isOn = function() return G.turnInOn() end, run = function() G.setTurnIn(not G.turnInOn()) end },
+    { title = "A turn-in waits for crewmates on the same quest" },
+    { title = "Hold Shift as you talk to do it yourself" },
   } }
 end
 
