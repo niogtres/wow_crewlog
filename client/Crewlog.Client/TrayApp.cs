@@ -109,10 +109,6 @@ internal sealed class TrayApp : ApplicationContext
         menu.Items.Add("Crewlog &website", null, (_, _) => OpenWebsite());
         menu.Items.Add("&Journals", null, (_, _) => ShowJournals());
         menu.Items.Add("&Sync now", null, (_, _) => SyncNow());
-        menu.Items.Add("Open today's &log", null, (_, _) => Shell.OpenPath(_log.CurrentFile, _log));
-        menu.Items.Add("Open log &folder", null, (_, _) => Shell.OpenPath(AppPaths.Logs, _log));
-        menu.Items.Add("&Choose WoW folder…", null, (_, _) => ChooseFolder());
-        menu.Items.Add("Se&rver address…", null, (_, _) => ChangeServer());
         menu.Items.Add(notify);
         ToolStripMenuItem? autostart = null;
         if (AppInstall.IsInstalled)
@@ -122,6 +118,13 @@ internal sealed class TrayApp : ApplicationContext
             menu.Items.Add(autostart);
         }
         menu.Items.Add("Check for &updates", null, async (_, _) => await CheckForUpdates(manual: true));
+        // What you only need when something's off, out of the way of the everyday items.
+        var trouble = new ToolStripMenuItem("&Troubleshooting");
+        trouble.DropDownItems.Add("Open today's &log", null, (_, _) => Shell.OpenPath(_log.CurrentFile, _log));
+        trouble.DropDownItems.Add("Open log &folder", null, (_, _) => Shell.OpenPath(AppPaths.Logs, _log));
+        trouble.DropDownItems.Add("&Choose WoW folder…", null, (_, _) => ChooseFolder());
+        trouble.DropDownItems.Add("Se&rver address…", null, (_, _) => ChangeServer());
+        menu.Items.Add(trouble);
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("E&xit", null, (_, _) => ExitThread());
         // The status window can change these too: read them fresh each time the menu opens.
