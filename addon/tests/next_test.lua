@@ -193,6 +193,18 @@ check(legs[3][2][1][1] == 30 and legs[3][2][1][2] == 10 and legs[3][2][1][4] == 
 legs = ns.Route.legs(five, 4)
 check(#legs == 2 and legs[1][1] == 1 and legs[1][2][1][3] == 100, "the next three: stop 4 is green now, a point off the map sits on its edge")
 check(#ns.Route.legs({ { n = 1, x = 1, y = 1 } }, 1)[1][2] == 0, "no line to a first stop without a path")
+-- The same road both ways: the way on from stop 1 goes back down the road taken to it. On a 1000 x 1000 canvas,
+-- 0.3 (3 px) apart counts as the same road; the rest of the leg (off to the east) is its own.
+do
+  local both = { { 1, { { 50, 80, 50, 50 }, { 50, 50, 50, 20 } } },            -- up the road to stop 1
+                 { 2, { { 50.3, 20, 50.3, 50 }, { 50.3, 50, 80, 50 } } } }     -- back down it, then east
+  local sh = ns.Route.shared(both, 1000, 1000)
+  check(sh[2] and sh[2][1] and not sh[2][2] and not sh[1], "the way back along the same road is shared, the turn east isn't")
+  local d = ns.Route.dashes({ 50, 20, 50, 50 }, 1000, 1000)   -- 300 px: dashes of 8 with gaps of 8
+  check(#d == 19 and d[1][2] == 200 and d[1][4] == 208 and d[2][2] == 216, "a shared stretch is cut into dashes: " .. #d)
+  local far = { { 1, { { 10, 10, 10, 90 } } }, { 2, { { 90, 10, 90, 90 } } } }
+  check(next(ns.Route.shared(far, 1000, 1000)) == nil, "roads apart aren't shared")
+end
 
 -- The arrow and the stops drawn move on as you get there.
 Crewlog_Inbox.routes = { [me] = { map = 1411, zone = "Durotar", stops = five } }

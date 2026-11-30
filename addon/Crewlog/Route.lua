@@ -302,6 +302,7 @@ function CrewlogRoutePinMixin:OnMouseLeave() GameTooltip:Hide() end
 -- The provider: pins for the stops drawn, the way to each on the map canvas (so it zooms with it). -----------------
 
 local lines = {}   -- { casing, core } per segment
+local dashes = {}  -- the dashes of a leg where it runs along an earlier one
 local layer        -- the frame the lines are drawn in, over the map canvas
 
 -- The lines get a frame of their own above everything the map draws (its explored-area overlays and quest markers
@@ -311,7 +312,7 @@ local function lineLayer(map, canvas)
     layer = CreateFrame("Frame", nil, canvas)
     layer:SetAllPoints(canvas)
     if layer.EnableMouse then layer:EnableMouse(false) end
-    lines = {}
+    lines, dashes = {}, {}
   end
   layer:SetFrameLevel(Route.topLevel(map) - 5)
   layer:Show()
@@ -320,6 +321,7 @@ end
 
 local function hideLines()
   for _, pair in ipairs(lines) do pair[1]:Hide(); pair[2]:Hide() end
+  for _, d in ipairs(dashes) do d:Hide() end
 end
 
 local function clamp(v) return math.max(0, math.min(100, tonumber(v) or 0)) end
@@ -345,6 +347,56 @@ function Route.legs(stops, from)
   return out
 end
 
+-- The same road both ways (to a stop and on from it): where a leg runs this close (pixels) to an earlier leg's line,
+-- it's drawn as dashes over that line, so the road shows both colours in turn instead of one hiding the other.
+Route.SHARED_PX = 6
+Route.DASH_PX = 8
+
+local function distToSeg(px, py, s, w, h)
+  local ax, ay, bx, by = s[1] / 100 * w, s[2] / 100 * h, s[3] / 100 * w, s[4] / 100 * h
+  local dx, dy = bx - ax, by - ay
+  local len2 = dx * dx + dy * dy
+  local t = len2 > 0 and math.max(0, math.min(1, ((px - ax) * dx + (py - ay) * dy) / len2)) or 0
+  local qx, qy = ax + t * dx - px, ay + t * dy - py
+  return math.sqrt(qx * qx + qy * qy)
+end
+
+--- Which segments of each leg run along an earlier leg (both ends and the middle within SHARED_PX of its line), on a
+--- canvas w by h: { [leg] = { [segment] = true } }.
+function Route.shared(legs, w, h)
+  local out = {}
+  for i = 2, #legs do
+    local function near(px, py)
+      for k = 1, i - 1 do
+        for _, o in ipairs(legs[k][2]) do if distToSeg(px, py, o, w, h) <= Route.SHARED_PX then return true end end
+      end
+      return false
+    end
+    for j, seg in ipairs(legs[i][2]) do
+      local ax, ay, bx, by = seg[1] / 100 * w, seg[2] / 100 * h, seg[3] / 100 * w, seg[4] / 100 * h
+      if near(ax, ay) and near(bx, by) and near((ax + bx) / 2, (ay + by) / 2) then
+        out[i] = out[i] or {}
+        out[i][j] = true
+      end
+    end
+  end
+  return out
+end
+
+--- A segment (zone coordinates) cut into dashes DASH_PX long with gaps as long, in canvas pixels: { {x1, y1, x2, y2} }.
+function Route.dashes(seg, w, h)
+  local ax, ay, bx, by = seg[1] / 100 * w, seg[2] / 100 * h, seg[3] / 100 * w, seg[4] / 100 * h
+  local len = math.sqrt((bx - ax) ^ 2 + (by - ay) ^ 2)
+  local out, step = {}, Route.DASH_PX
+  local at = 0
+  while at < len do
+    local e = math.min(len, at + step)
+    out[#out + 1] = { ax + (bx - ax) * at / len, ay + (by - ay) * at / len, ax + (bx - ax) * e / len, ay + (by - ay) * e / len }
+    at = at + 2 * step
+  end
+  return out
+end
+
 local function drawLines(map, stops, from)
   local canvas = map:GetCanvas()
   local w, h = canvas:GetWidth(), canvas:GetHeight()
@@ -352,26 +404,44 @@ local function drawLines(map, stops, from)
   local holder = lineLayer(map, canvas)
   if not holder.CreateLine then return end
   -- A coloured line on a black casing: it stands out on the map's yellow and tan.
-  local n = 0
-  for _, leg in ipairs(Route.legs(stops, from)) do
+  local n, nd = 0, 0
+  local legs = Route.legs(stops, from)
+  local shared = Route.shared(legs, w, h)
+  for li, leg in ipairs(legs) do
     local c = Route.COLORS[leg[1]]
-    for _, seg in ipairs(leg[2]) do
-      n = n + 1
-      local pair = lines[n]
-      if not pair then
-        local casing = holder:CreateLine(nil, "ARTWORK", nil, 1)
-        casing:SetThickness(6)
-        casing:SetColorTexture(0.04, 0.03, 0.02, 0.85)
-        local core = holder:CreateLine(nil, "ARTWORK", nil, 2)
-        core:SetThickness(3)
-        pair = { casing, core }
-        lines[n] = pair
-      end
-      pair[2]:SetColorTexture(c[1], c[2], c[3], 1)
-      for _, l in ipairs(pair) do
-        l:SetStartPoint("TOPLEFT", canvas, seg[1] / 100 * w, -seg[2] / 100 * h)
-        l:SetEndPoint("TOPLEFT", canvas, seg[3] / 100 * w, -seg[4] / 100 * h)
-        l:Show()
+    for si, seg in ipairs(leg[2]) do
+      if shared[li] and shared[li][si] then
+        for _, d in ipairs(Route.dashes(seg, w, h)) do
+          nd = nd + 1
+          local line = dashes[nd]
+          if not line then
+            line = holder:CreateLine(nil, "ARTWORK", nil, 3)
+            line:SetThickness(3)
+            dashes[nd] = line
+          end
+          line:SetColorTexture(c[1], c[2], c[3], 1)
+          line:SetStartPoint("TOPLEFT", canvas, d[1], -d[2])
+          line:SetEndPoint("TOPLEFT", canvas, d[3], -d[4])
+          line:Show()
+        end
+      else
+        n = n + 1
+        local pair = lines[n]
+        if not pair then
+          local casing = holder:CreateLine(nil, "ARTWORK", nil, 1)
+          casing:SetThickness(6)
+          casing:SetColorTexture(0.04, 0.03, 0.02, 0.85)
+          local core = holder:CreateLine(nil, "ARTWORK", nil, 2)
+          core:SetThickness(3)
+          pair = { casing, core }
+          lines[n] = pair
+        end
+        pair[2]:SetColorTexture(c[1], c[2], c[3], 1)
+        for _, l in ipairs(pair) do
+          l:SetStartPoint("TOPLEFT", canvas, seg[1] / 100 * w, -seg[2] / 100 * h)
+          l:SetEndPoint("TOPLEFT", canvas, seg[3] / 100 * w, -seg[4] / 100 * h)
+          l:Show()
+        end
       end
     end
   end
