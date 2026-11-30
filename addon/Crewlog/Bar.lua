@@ -199,5 +199,8 @@ function Bar.Start(theDb)
   Bar.update()
 end
 
+--- The hotbar's Sync button while the bar is out (UI.Pulse glows it).
+function Bar.syncButton() return frame and Bar.on() and frame.sync or nil end
+
 --- For tests: the bar's frame, once built.
 function Bar.frame() return frame end

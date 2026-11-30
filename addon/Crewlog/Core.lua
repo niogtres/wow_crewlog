@@ -52,6 +52,7 @@ frame:SetScript("OnEvent", function(_, event, ...)
     ns.Route.Start(db)
     ns.Arrow.Start(db)
     ns.Bar.Start(db)
+    UI.CheckReturns()
     return
   end
   if event == "PLAYER_REGEN_ENABLED" then UI.OnCombatEnded() return end

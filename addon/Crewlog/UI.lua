@@ -13,6 +13,23 @@ local say = U.say
 
 -- Sync = reload the UI (saves SavedVariables). Never in combat: a reload mid-fight is worse than waiting.
 local pendingAfterCombat = false
+-- A sync that sends updates gets news back: the app uploads them, the website works out the crew's progress and
+-- routes, and the app brings that back a few seconds later, but the game only reads it at the next reload. So remember
+-- when updates went out, and after the reload pulse the Sync buttons until the news is in (UI.CheckReturns).
+local RETURN_WAIT = 600   -- seconds: past this, the app isn't bringing anything back (not running?); stop asking
+local function markSync()
+  local events, harvest = S.pendingCount(db)
+  if events + harvest > 0 and not db.ui.syncSentAt then db.ui.syncSentAt = U.now() end
+end
+
+--- Whether a sync sent updates whose news hasn't reached the game yet (the Inbox that loaded is older).
+function UI.newsOnItsWay()
+  local sent = db and db.ui.syncSentAt
+  if not sent then return false end
+  local inbox = U.inbox()
+  return (inbox and inbox.generatedAt or 0) < sent and U.now() - sent < RETURN_WAIT
+end
+
 function UI.Sync(skipConfirm)
   if InCombatLockdown and InCombatLockdown() then
     pendingAfterCombat = true
@@ -20,6 +37,7 @@ function UI.Sync(skipConfirm)
     return
   end
   if skipConfirm or not StaticPopup_Show then
+    markSync()
     ReloadUI()
     return
   end
@@ -31,7 +49,7 @@ if StaticPopupDialogs then
     text = "Sync Crewlog now?\n\nYour UI reloads for a moment so the Crewlog app can pick up your progress.",
     button1 = "Sync",
     button2 = "Not now",
-    OnAccept = function() ReloadUI() end,
+    OnAccept = function() markSync() ReloadUI() end,
     timeout = 0,
     whileDead = true,
     hideOnEscape = true,
@@ -48,6 +66,9 @@ function UI.Tooltip(tt)
     tt:AddLine(string.format("%d update(s) waiting to sync", events + harvest), 1, 1, 1)
   else
     tt:AddLine("Everything synced", 1, 1, 1)
+  end
+  if UI.newsOnItsWay() then
+    tt:AddLine(GOLD .. "Your updates went out: sync again in a moment to get your crew's news back|r", 1, 1, 1, true)
   end
   if rec then tt:AddLine(MUTED .. string.format("%s · %d quests done", rec.name or "?", #rec.completed)) end
   tt:AddLine(MUTED .. U.inboxAge(db.lastInbox))
@@ -350,6 +371,49 @@ function UI.SetMinimapShown(shown)
   db.ui.hideMinimap = not shown
   if button then if shown then button:Show() else button:Hide() end end
   say(shown and "minimap button shown." or "minimap button hidden: |cffF2C25B/cl minimap|r shows it again.")
+end
+
+-- The pulse: a gold glow that breathes on the Sync buttons (the compass, and the hotbar's when it's out).
+local pulse
+local glowOf = setmetatable({}, { __mode = "k" })   -- button -> its glow texture
+local function glowOn(b)
+  if not b then return nil end
+  if not glowOf[b] then
+    local g = b:CreateTexture(nil, "OVERLAY")
+    g:SetTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
+    g:SetBlendMode("ADD")
+    g:SetVertexColor(0.89, 0.64, 0.10)
+    g:SetPoint("CENTER")
+    local w, h = b:GetSize()
+    g:SetSize((tonumber(w) or 32) * 1.9, (tonumber(h) or 32) * 1.9)
+    glowOf[b] = g
+  end
+  glowOf[b]:Show()
+  return glowOf[b]
+end
+
+function UI.Pulse(seconds)
+  pulse = pulse or CreateFrame("Frame")
+  local glows = { glowOn(button), glowOn(ns.Bar and ns.Bar.syncButton and ns.Bar.syncButton()) }
+  local t = 0
+  pulse:SetScript("OnUpdate", function(self, elapsed)
+    t = t + (elapsed or 0)
+    local done = t >= seconds or not UI.newsOnItsWay()
+    for _, g in pairs(glows) do
+      if done then g:Hide() else g:SetAlpha(0.25 + 0.75 * math.abs(math.sin(t * math.pi))) end
+    end
+    if done then self:SetScript("OnUpdate", nil) end
+  end)
+  UI.pulsing = true
+end
+
+--- After a reload: if the sync before it sent updates and their news isn't in yet, pulse the Sync buttons for 10 s and
+--- say so once; forget it once the news is in (or it's been too long).
+function UI.CheckReturns()
+  if not db.ui.syncSentAt then return end
+  if not UI.newsOnItsWay() then db.ui.syncSentAt = nil return end
+  say("your updates went to the website. Sync again in a moment to get your crew's news back (the Sync button glows).")
+  UI.Pulse(10)
 end
 
 function UI.Start(theDb)

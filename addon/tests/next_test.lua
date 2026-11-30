@@ -471,5 +471,40 @@ do
   check(Bar.on(), "hotbar: /cl bar turns it back on")
 end
 
+-- After a sync that sent updates, the Sync buttons pulse until the crew's news is in (it needs one more reload).
+do
+  local UI, db = ns.UI, CrewlogDB
+  db.ui.syncSentAt = nil
+  local events = db.events
+  db.events, db.harvest.quests = {}, {}
+  ns.UI.Sync(true)
+  check(db.ui.syncSentAt == nil, "news: a sync with nothing to send doesn't wait for news")
+  db.events = { { seq = 1 } }
+  ns.UI.Sync(true)
+  local sentAt = db.ui.syncSentAt
+  check(sentAt ~= nil, "news: a sync that sends updates remembers when")
+  Crewlog_Inbox.generatedAt = sentAt - 30
+  H.advance(5)
+  ns.UI.Sync(true)
+  check(db.ui.syncSentAt == sentAt, "news: syncing again while waiting keeps the first time (no endless pulsing)")
+  local said = #H.chat
+  UI.pulsing = nil
+  UI.CheckReturns()
+  check(UI.pulsing and #H.chat == said + 1 and H.chat[#H.chat]:find("Sync again in a moment", 1, true), "news: older crew data after the reload: pulse and say so")
+  GameTooltip.lines = {}
+  UI.Tooltip(GameTooltip)
+  check(table.concat(GameTooltip.lines, " "):find("sync again in a moment", 1, true), "news: the compass tooltip says it too")
+  Crewlog_Inbox.generatedAt = sentAt + 3
+  UI.pulsing = nil
+  UI.CheckReturns()
+  check(not UI.pulsing and db.ui.syncSentAt == nil, "news: once it's in, no pulse and nothing left waiting")
+  db.ui.syncSentAt = sentAt
+  Crewlog_Inbox.generatedAt = sentAt - 30
+  H.advance(700)
+  UI.CheckReturns()
+  check(db.ui.syncSentAt == nil, "news: after ten minutes without news it stops asking")
+  db.events = events
+end
+
 print(string.format("%d passed, %d failed", passed, failed))
 if failed > 0 then os.exit(1) end
