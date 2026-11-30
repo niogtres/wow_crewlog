@@ -2,6 +2,9 @@
 
 What changed in the Crewlog app and addon, newest first.
 
+## 0.9.22 — 2026-12-01
+- Addon: the hotbar's buttons are actions only, now with Sort quest tracker by route; settings stay in the compass menu.
+
 ## 0.9.21 — 2026-11-30
 - Addon: the Crewlog hotbar (compass menu → Hotbar, or /cl bar): a small bar with Sync now and three buttons you choose, like the Crew window, Next up, the next route stop or one of the helpers on and off. Right-click a button to choose; drag the bar anywhere. Off unless you turn it on.
 
