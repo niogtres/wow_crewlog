@@ -92,6 +92,19 @@ check(tip[3]:find("Ashka", 1, true) and tip[3]:find("done", 1, true), "crewmate 
 check(#ns.Tooltips.lines(4641, me) == 0, "nobody: no lines")
 ns.Live.peers["Player-1-CARL"] = nil
 check(#ns.Tooltips.lines(789, "Player-1-OTHER") == 0, "a toon in none of the journals sees no journal crew")
+-- The crew lines can be turned off (on unless turned off), and back on.
+do
+  local added = 0
+  local tt = { AddLine = function() added = added + 1 end, Show = function() end }
+  check(ns.Tooltips.on(), "crew on quest tooltips: on to start with")
+  ns.Tooltips.add(tt, 789, me)
+  check(added > 0, "crew on quest tooltips: lines added while on")
+  ns.Tooltips.setOn(false); added = 0
+  ns.Tooltips.add(tt, 789, me)
+  check(added == 0 and CrewlogDB.ui.tooltips == false, "crew on quest tooltips: nothing added once turned off")
+  ns.Tooltips.setOn(true)
+  check(ns.Tooltips.on() and CrewlogDB.ui.tooltips == nil, "crew on quest tooltips: back on")
+end
 ns.Live.peers["Player-1-CARL"] = { name = "Carl", classId = 1, at = st.time, quests = { [789] = { title = "Sting of the Scorpid", o = { { h = 7, n = 10 } } } } }
 
 -- A party member who has gone quiet: how long ago instead of "(live)".
@@ -136,7 +149,7 @@ local db = CrewlogDB
 local items = ns.UI.MenuItems()
 local names = {}
 for _, it in ipairs(items) do names[#names + 1] = it.text end
-check(table.concat(names, ",") == "Sync now,Crew,Next up,Route on map,Party,Upload my party's progress,At vendors,At quest givers,Hide minimap button", "menu items: " .. table.concat(names, ","))
+check(table.concat(names, ",") == "Sync now,Crew,Next up,Crew on quest tooltips,Route on map,Party,Upload my party's progress,At vendors,At quest givers,Hide minimap button", "menu items: " .. table.concat(names, ","))
 local kind, frame = ns.UI.Menu(UIParent)                       -- no MenuUtil in the harness: our own menu
 -- A row of the fallback menu by its label (headings and notes have no item to run).
 local function row(f, text, any)
@@ -196,10 +209,10 @@ MenuUtil = { CreateContextMenu = function(_, gen)
              CreateCheckbox = function(_, t, isOn) built[#built + 1] = "check:" .. t .. ":" .. tostring(isOn()) return element(t) end })
 end }
 check(ns.UI.Menu(UIParent) == "native", "the game's own menu when it exists")
-check(built[1] == "title:Crewlog" and built[5] == "button:Route on map" and built[6] == "subtitle:Show"
-  and built[7]:find("^radio:Tuesday crew .*2 stops in Durotar.*:false$")
-  and built[8] == "button:Party" and built[10] == "subcheck:Member colours:true" and built[11] == "subcheck:Markers over party:false"
-  and built[12] == "check:Upload my party's progress:false", "native menu: title, buttons, route and party submenus, checkboxes with state: " .. table.concat(built, ","))
+check(built[1] == "title:Crewlog" and built[5] == "check:Crew on quest tooltips:true" and built[6] == "button:Route on map"
+  and built[7] == "subtitle:Show" and built[8]:find("^radio:Tuesday crew .*2 stops in Durotar.*:false$")
+  and built[9] == "button:Party" and built[11] == "subcheck:Member colours:true" and built[12] == "subcheck:Markers over party:false"
+  and built[13] == "check:Upload my party's progress:false", "native menu: title, buttons, route and party submenus, checkboxes with state: " .. table.concat(built, ","))
 check(tips["Sync now"] and tips["Sync now"]:find("Reloads your UI", 1, true), "native menu: Sync now says it reloads the UI")
 check(tips["Markers over party"] and tips["Markers over party"]:find("friendly nameplates", 1, true), "native menu: markers say they turn on friendly nameplates")
 check(tips["Upload my party's progress"] and tips["Only tell me when something needs me"] and tips["Party"], "native menu: checkboxes and submenus carry their hints")

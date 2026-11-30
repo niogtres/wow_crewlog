@@ -69,6 +69,8 @@ function UI.MenuItems()
       run = function() UI.Sync(true) end },
     { text = "Crew", hint = "Your journal crew and the party members running Crewlog", run = function() Crew.Show(guid(), "crew") end },
     { text = "Next up", hint = "What to pick up next where you are", run = function() Crew.Show(guid(), "next") end },
+    { text = "Crew on quest tooltips", hint = "Who in your crew has a quest, and how far they are, when you point at it",
+      isOn = function() return ns.Tooltips.on() end, run = function() ns.Tooltips.setOn(not ns.Tooltips.on()) end },
     UI.RouteItem(),
     { text = "Party", hint = "With party members running Crewlog", children = {
       { title = "With party members running Crewlog" },

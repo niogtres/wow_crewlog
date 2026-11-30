@@ -242,6 +242,8 @@ local function build()
   end
   frame.back = stepButton("<", "RIGHT", -12, function() ns.Route.back() end, "Back to the stop before")
   frame.forward = stepButton(">", "LEFT", 12, function() ns.Route.reached() end, "On to the next stop")
+  frame.close = stepButton("×", "LEFT", 12 + SIZE + 6, function() Arrow.setOn(false) end,
+    "Hide the arrow. Route on map → Arrow to the next stop brings it back.")
   frame.arrowGrip = grip(frame.arrow)
   grip(frame.title)
   local wait = 0

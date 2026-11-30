@@ -48,8 +48,17 @@ function Tips.lines(questId, myGuid)
   return out
 end
 
+-- On unless turned off (db.ui.tooltips == false): the crew lines are what Crewlog is for in game.
+local db
+function Tips.on() return db == nil or db.ui.tooltips ~= false end
+
+function Tips.setOn(on)
+  if on then db.ui.tooltips = nil else db.ui.tooltips = false end
+  U.say(on and "your crew shows on quest tooltips again." or "no more Crewlog lines on quest tooltips (/cl tips brings them back).")
+end
+
 function Tips.add(tt, questId, myGuid)
-  if not (tt and questId and questId > 0) then return end
+  if not (tt and questId and questId > 0) or not Tips.on() then return end
   local lines = Tips.lines(questId, myGuid)
   if #lines == 0 then return end
   tt:AddLine(" ")
@@ -62,7 +71,8 @@ function Tips.add(tt, questId, myGuid)
 end
 
 -- Hook every quest tooltip this client offers. Called once at login.
-function Tips.Start(guidFn)
+function Tips.Start(guidFn, theDb)
+  db = theDb
   local function me() return guidFn() end
   -- Modern tooltip pipeline (quest links, map pins, the objective tracker where it uses it).
   if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum and Enum.TooltipDataType and Enum.TooltipDataType.Quest then

@@ -45,7 +45,7 @@ frame:SetScript("OnEvent", function(_, event, ...)
     ns.Crew.Start(db)
     ns.Live.listeners[#ns.Live.listeners + 1] = function() ns.Crew.Refresh(C.guid()) end
     ns.Live.Start(db, C.guid(), UnitName("player"))
-    ns.Tooltips.Start(C.guid)
+    ns.Tooltips.Start(C.guid, db)
     ns.Way.Start()
     ns.Vendor.Start(db)
     ns.Givers.Start(db, C.guid())
@@ -74,6 +74,7 @@ local HELP = {
   { "/cl accept", "accept quests as you talk to a quest giver" },
   { "/cl turnin", "turn in quests (waits for crewmates on the same quest)" },
   { "/cl quiet", "at vendors and quest givers, only tell me when something needs me" },
+  { "/cl tips", "your crew on quest tooltips, on or off" },
   { "/cl minimap", "hide or show the minimap button" },
   { "/cl debug", "sync details and an echo of every event" },
 }
@@ -98,8 +99,9 @@ local function status()
   say(string.format("party: %s · member colours %s · markers %s · party upload %s",
     ns.Live.channel() and (fresh .. " with Crewlog, live" .. (#live > fresh and (", " .. (#live - fresh) .. " gone quiet") or "")) or "not in a group",
     onOff(db.ui.colors), onOff(db.ui.markers), ns.Live.relayOn() and ("on (" .. relayed .. " waiting)") or "off"))
-  say(string.format("at vendors: sell grey items %s · repair %s · at quest givers: accept %s · turn in %s · quiet %s",
-    onOff(ns.Vendor.junkOn()), onOff(ns.Vendor.repairOn()), onOff(ns.Givers.acceptOn()), onOff(ns.Givers.turnInOn()), onOff(UI.quietOn())))
+  say(string.format("at vendors: sell grey items %s · repair %s · at quest givers: accept %s · turn in %s · quiet %s · crew on quest tooltips %s",
+    onOff(ns.Vendor.junkOn()), onOff(ns.Vendor.repairOn()), onOff(ns.Givers.acceptOn()), onOff(ns.Givers.turnInOn()), onOff(UI.quietOn()),
+    onOff(ns.Tooltips.on())))
   say("this toon's progress " .. (ns.Live.key() and "may be uploaded by crewmates (allowed on the website)" or "is uploaded only by you"))
 end
 
@@ -123,6 +125,7 @@ local TOGGLES = {
   accept = function() ns.Givers.setAccept(not ns.Givers.acceptOn()) end,
   turnin = function() ns.Givers.setTurnIn(not ns.Givers.turnInOn()) end,
   quiet = function() UI.setQuiet(not UI.quietOn()) end,
+  tips = function() ns.Tooltips.setOn(not ns.Tooltips.on()) end,
   minimap = function() UI.SetMinimapShown(db.ui.hideMinimap == true) end,
 }
 TOGGLES.colours = TOGGLES.colors
