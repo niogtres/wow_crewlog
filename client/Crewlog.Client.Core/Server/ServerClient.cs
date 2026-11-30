@@ -10,9 +10,12 @@ using Crewlog.Contracts;
 
 namespace Crewlog.Client.Core.Server;
 
-public sealed class ServerException(string message, HttpStatusCode? status = null) : Exception(message)
+public sealed class ServerException(string message, HttpStatusCode? status = null, string? detail = null) : Exception(message)
 {
     public HttpStatusCode? Status { get; } = status;
+
+    /// <summary>What the server actually answered, for the log.</summary>
+    public string? Detail { get; } = detail;
 }
 
 /// <summary>HTTP client for the Crewlog server API (DESIGN §8.2).</summary>
@@ -30,6 +33,9 @@ public sealed class ServerClient(HttpClient http)
         if (addonVersion is not null) http.DefaultRequestHeaders.TryAddWithoutValidation(ApiHeaders.AddonVersion, addonVersion);
         return new ServerClient(http);
     }
+
+    /// <summary>The server this client talks to.</summary>
+    public string? BaseUrl => http.BaseAddress?.ToString();
 
     public Task<DeviceStartResponse> StartDeviceLoginAsync(string deviceName, CancellationToken ct = default) =>
         PostAsync<DeviceStartRequest, DeviceStartResponse>(ApiRoutes.DeviceStart, new DeviceStartRequest(deviceName), ct);
@@ -102,13 +108,30 @@ public sealed class ServerClient(HttpClient http)
     {
         if (resp.IsSuccessStatusCode) return;
         var text = await resp.Content.ReadAsStringAsync(ct);
+        var code = (int)resp.StatusCode;
         var msg = resp.StatusCode switch
         {
-            HttpStatusCode.Unauthorized => "This PC is no longer linked. Link it again from the tray menu.",
-            HttpStatusCode.TooManyRequests => "The server is busy (rate limited). Trying again later.",
-            _ => $"Server answered {(int)resp.StatusCode}: {(text.Length > 200 ? text[..200] : text)}",
+            HttpStatusCode.Unauthorized => "This PC is no longer linked. Link it again with Discord.",
+            HttpStatusCode.TooManyRequests => "The website is busy right now. Crewlog tries again later.",
+            _ when code >= 500 => FriendlyError.Trouble,
+            _ => ProblemDetail(text) ?? $"The website couldn't do that ({code}). Try again in a bit.",
         };
-        throw new ServerException(msg, resp.StatusCode);
+        var detail = $"{code}: {(text.Length > 200 ? text[..200] : text)}";
+        throw new ServerException(msg, resp.StatusCode, detail);
+    }
+
+    /// <summary>The "detail" of a problem answer (the server's own short message), never a raw page.</summary>
+    private static string? ProblemDetail(string body)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(body);
+            return doc.RootElement.ValueKind == JsonValueKind.Object
+                && doc.RootElement.TryGetProperty("detail", out var d) && d.GetString() is { Length: > 0 and <= 200 } s
+                    ? s : null;
+        }
+        catch (JsonException) { return null; }
+        catch (InvalidOperationException) { return null; }
     }
 }
 

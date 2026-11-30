@@ -43,7 +43,7 @@ public sealed class InboxRefresher(ILog log, Func<ServerClient?> server)
             }
             catch (Exception ex) when (ex is ServerException or HttpRequestException or TaskCanceledException)
             {
-                log.Warn("Crew refresh failed: " + ex.Message);
+                log.Warn("Crew refresh failed: " + FriendlyError.ForLog(ex));
                 return false;
             }
 

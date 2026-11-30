@@ -12,10 +12,14 @@ public sealed record SyncResult(
     string? Error,
     SyncResponse? Server = null,
     string? PushError = null,
-    string? InboxPath = null)
+    string? InboxPath = null,
+    System.Net.HttpStatusCode? PushStatus = null)
 {
     public bool Ok => Error is null;
     public bool Pushed => Server is not null;
+
+    /// <summary>The website no longer accepts this PC's link.</summary>
+    public bool Unlinked => PushStatus == System.Net.HttpStatusCode.Unauthorized;
 }
 
 /// <summary>
@@ -83,8 +87,9 @@ public sealed class SyncEngine(SyncStateStore store, ILog log, Func<ServerClient
             catch (Exception ex) when (ex is ServerException or HttpRequestException or TaskCanceledException)
             {
                 // Nothing is lost: the addon keeps every event until the server's ack reaches it (M3 Inbox).
-                log.Warn($"  upload failed, will retry on the next sync: {ex.Message}");
-                return new SyncResult(file, save, fresh, null, null, ex.Message);
+                log.Warn($"  upload failed, will retry on the next sync: {FriendlyError.ForLog(ex)}");
+                return new SyncResult(file, save, fresh, null, null, FriendlyError.Describe(ex, client.BaseUrl),
+                    PushStatus: (ex as ServerException)?.Status);
             }
         }
         finally

@@ -1,49 +1,62 @@
 using System.Reflection;
-using Microsoft.Win32;
 
 namespace Crewlog.Client;
+
+/// <summary>How the last sync went.</summary>
+internal enum SyncState { Waiting, Ok, NotLinked, ReadFailed, UploadFailed }
 
 /// <summary>What the status window shows; read fresh from the tray app each time it opens or something changes.</summary>
 internal sealed record AppStatus(
     string Version,
     string? WowFolder,
+    bool OtherWowFound,
     string? AddonVersion,
-    bool AddonOffered,
+    string? AddonProblem,
     string? LinkedAs,
-    string Watching,
+    bool Linking,
+    string? LinkCode,
+    string? LinkProblem,
+    SyncState Sync,
+    string SyncText,
+    string? AppUpdate,
     bool Installed,
     bool StartsWithWindows,
     bool JustInstalled);
+
+/// <summary>What the status window's buttons do.</summary>
+internal sealed record StatusActions(
+    Action ChooseFolder,
+    Action InstallAddon,
+    Action UpdateAddon,
+    Action Link,
+    Action CancelLink,
+    Action SyncNow,
+    Action OpenLog,
+    Action OpenWebsite,
+    Action<bool> SetAutostart);
 
 /// <summary>
 /// The heads-up when Crewlog is started by hand (or after installing): it's running, where to find it, and what's
 /// still to do (WoW folder, addon, Discord link), each with a button. Branded, and follows Windows light/dark.
 /// </summary>
-internal sealed class StatusWindow : Form
+internal sealed class StatusWindow : CrewlogForm
 {
+    private const int Width96 = 540, Header96 = 108, Footer96 = 60;
+
+    private enum Mark { Ok, Warn, Wait }
+    private sealed record RowSpec(string Id, Mark Mark, string Title, string Detail, bool OneLine, params (string Label, Action Run)[] Actions);
+
     private readonly Func<AppStatus> _status;
-    private readonly Action _chooseFolder, _installAddon, _link, _openWebsite;
-    private readonly Action<bool> _setAutostart;
-    private readonly FlowLayoutPanel _rows = new() { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, Padding = new Padding(S(22), S(10), S(22), S(0)) };
-    private readonly Label _subtitle = new() { AutoSize = false, Size = new Size(S(410), S(22)), Font = new Font("Segoe UI", 9f) };
-    private readonly CheckBox _autostart = new() { Text = "Start with Windows", AutoSize = false, Size = new Size(S(220), S(34)) };
-    private readonly bool _dark = IsDarkMode();
+    private readonly StatusActions _do;
+    private Panel _rows = null!;
+    private Label _title = null!, _version = null!, _hint = null!;
+    private CheckBox _autostart = null!;
+    private string? _shown;
+    private bool _refreshing;
 
-    // Sizes are written for 100 % scaling; fonts grow with the display's scaling, so the boxes must too or the text
-    // gets clipped (the process is per-monitor DPI aware and WinForms doesn't scale code-built forms by itself).
-    private static readonly float DpiScale = ScreenDpi() / 96f;
-    private static int S(int px) => (int)Math.Round(px * DpiScale);
-    private static float ScreenDpi() { using var g = Graphics.FromHwnd(IntPtr.Zero); return g.DpiX; }
-    private Color Bg => _dark ? Color.FromArgb(0x15, 0x22, 0x2A) : Color.White;
-    private Color Ink => _dark ? Color.FromArgb(0xE8, 0xEF, 0xEA) : Color.FromArgb(0x17, 0x26, 0x30);
-    private Color Muted => _dark ? Color.FromArgb(0x9E, 0xB0, 0xA9) : Color.FromArgb(0x4A, 0x5B, 0x63);
-    private static readonly Color Gold = Color.FromArgb(0xE3, 0xA2, 0x1A);
-    private static readonly Color Teal = Color.FromArgb(0x2F, 0x96, 0x90);
-    private static readonly Color Band = Color.FromArgb(0x07, 0x0E, 0x12);
-
-    public StatusWindow(Func<AppStatus> status, Action chooseFolder, Action installAddon, Action link, Action openWebsite, Action<bool> setAutostart, Icon? icon)
+    public StatusWindow(Func<AppStatus> status, StatusActions actions, Icon? icon)
     {
-        (_status, _chooseFolder, _installAddon, _link, _openWebsite, _setAutostart) = (status, chooseFolder, installAddon, link, openWebsite, setAutostart);
+        (_status, _do) = (status, actions);
         Text = "Crewlog";
         Icon = icon;
         StartPosition = FormStartPosition.CenterScreen;
@@ -51,111 +64,213 @@ internal sealed class StatusWindow : Form
         MaximizeBox = false;
         MinimizeBox = false;
         ShowInTaskbar = true;
-        ClientSize = new Size(S(520), S(456));
-        Font = new Font("Segoe UI", 10f);
-        BackColor = Bg;
-        ForeColor = Ink;
-
-        // Header band: emblem + name on the dark band colour of the website.
-        var header = new Panel { Dock = DockStyle.Top, Height = S(104), BackColor = Band };
-        var emblem = new PictureBox { Size = new Size(S(64), S(64)), Location = new Point(S(22), S(20)), SizeMode = PictureBoxSizeMode.Zoom, BackColor = Band };
-        using (var s = Assembly.GetExecutingAssembly().GetManifestResourceStream("emblem.png"))
-            if (s is not null) { using var img = Image.FromStream(s); emblem.Image = new Bitmap(img); } // GDI+ needs its own copy once the stream closes
-        var title = new Label { Text = status().JustInstalled ? "Crewlog is installed" : "Crewlog is running", AutoSize = false, Size = new Size(S(400), S(36)), Location = new Point(S(98), S(24)), ForeColor = Color.White, Font = new Font("Segoe UI Semibold", 17f), BackColor = Band };
-        _subtitle.Location = new Point(S(100), S(64));
-        _subtitle.ForeColor = Color.FromArgb(0xB9, 0xC8, 0xC0);
-        _subtitle.BackColor = Band;
-        header.Controls.AddRange([emblem, title, _subtitle]);
-
-        var footer = new Panel { Dock = DockStyle.Bottom, Height = S(58), BackColor = Bg, Padding = new Padding(S(22), S(12), S(22), S(12)) };
-        var close = Button("Got it", primary: true);
-        close.AutoSize = false;
-        close.Size = new Size(S(110), S(34));
-        close.Dock = DockStyle.Right;
-        close.Click += (_, _) => Close();
-        _autostart.ForeColor = Ink;
-        _autostart.Dock = DockStyle.Left;
-        _autostart.CheckedChanged += (_, _) => _setAutostart(_autostart.Checked);
-        footer.Controls.AddRange([close, _autostart]);
-        AcceptButton = close;
-        CancelButton = close;
-
-        Controls.Add(_rows);
-        Controls.Add(footer);
-        Controls.Add(header);
-        Shown += (_, _) => { Refresh(); Activate(); };
+        BuildUi();
+        Shown += (_, _) => { RefreshState(); Activate(); };
         // Right after start Windows may not have registered the tray icon yet; look once more for the hidden-icon row.
         var recheck = new System.Windows.Forms.Timer { Interval = 2500 };
-        recheck.Tick += (_, _) => { recheck.Dispose(); if (!IsDisposed) Refresh(); };
+        recheck.Tick += (_, _) => { recheck.Dispose(); if (!IsDisposed) RefreshState(); };
         Shown += (_, _) => recheck.Start();
     }
 
-    /// <summary>Re-reads the state; called when opened and after each action.</summary>
-    public new void Refresh()
+    protected override void BuildUi()
     {
+        SuspendLayout();
+        ClearUi();
+        _shown = null;
+
+        // Header band: emblem + name on the dark band colour of the website.
+        var bandBg = HighContrast ? SystemColors.Window : Band;
+        var header = new Panel { Dock = DockStyle.Top, Height = S(Header96), BackColor = bandBg };
+        var emblem = new PictureBox { Size = S(64, 64), Location = new Point(S(22), S(22)), SizeMode = PictureBoxSizeMode.Zoom, BackColor = bandBg };
+        using (var s = Assembly.GetExecutingAssembly().GetManifestResourceStream("emblem.png"))
+            if (s is not null) { using var img = Image.FromStream(s); emblem.Image = new Bitmap(img); } // GDI+ needs its own copy once the stream closes
+        var textLeft = S(100);
+        var textWidth = S(Width96) - textLeft - S(16);
+        _title = new Label { AutoSize = false, Size = new Size(textWidth, S(38)), Location = new Point(S(97), S(16)), Font = F(17f, FontStyle.Regular, "Segoe UI Semibold"), UseMnemonic = false };
+        _version = new Label { AutoSize = false, Size = new Size(textWidth, S(20)), Location = new Point(textLeft, S(56)), Font = F(9.5f), UseMnemonic = false, AutoEllipsis = true };
+        _hint = new Label { AutoSize = false, Size = new Size(textWidth, S(20)), Location = new Point(textLeft, S(77)), Font = F(9f), UseMnemonic = false, AutoEllipsis = true };
+        foreach (var l in new[] { _title, _version, _hint }) { l.BackColor = bandBg; l.ForeColor = HighContrast ? SystemColors.WindowText : Color.White; }
+        if (!HighContrast) _hint.ForeColor = _version.ForeColor = Color.FromArgb(0xB9, 0xC8, 0xC0);
+        header.Controls.AddRange([emblem, _title, _version, _hint]);
+
+        var footer = new Panel { Dock = DockStyle.Bottom, Height = S(Footer96), BackColor = Bg };
+        var close = MakeButton("&Got it", primary: true);
+        close.Name = "close";
+        close.MinimumSize = new Size(S(96), S(34));
+        close.Click += (_, _) => Close();
+        var web = MakeButton("Open &website");
+        web.Name = "web";
+        web.Click += (_, _) => _do.OpenWebsite();
+        _autostart = new CheckBox { Text = "Start with &Windows", AutoSize = true, ForeColor = Ink, BackColor = Bg, Location = new Point(S(22), S(18)) };
+        _autostart.CheckedChanged += (_, _) => { if (!_refreshing) _do.SetAutostart(_autostart.Checked); };
+        footer.Controls.AddRange([_autostart, web, close]);
+        var right = S(Width96 - 22);
+        foreach (var b in new[] { close, web })
+        {
+            var size = b.GetPreferredSize(Size.Empty);
+            b.Location = new Point(right - size.Width, (footer.Height - size.Height) / 2);
+            right -= size.Width + S(8);
+        }
+        AcceptButton = close;
+        CancelButton = close;
+
+        _rows = new Panel { Dock = DockStyle.Fill, BackColor = Bg };
+        Controls.Add(_rows);
+        Controls.Add(footer);
+        Controls.Add(header);
+        ResumeLayout();
+        RefreshState();
+    }
+
+    /// <summary>Re-reads the state; called when opened, after each action and whenever the tray app's state changes.</summary>
+    public void RefreshState()
+    {
+        if (IsDisposed) return;
         var s = _status();
-        _subtitle.Text = s.JustInstalled
-            ? $"Version {s.Version} · look for the compass by the clock (^ shows hidden icons)"
-            : $"Version {s.Version} · it lives by the clock (^ shows hidden icons)";
-        var trayHidden = TrayVisibility.IsShown() == false;
+        _title.Text = s.JustInstalled ? "Crewlog is installed" : "Crewlog is running";
+        _version.Text = $"Version {s.Version}";
+        _hint.Text = s.JustInstalled ? "Look for the compass by the clock (^ shows hidden icons)" : "Lives by the clock (^ shows hidden icons)";
+        Tips.SetToolTip(_hint, _hint.Text);
+        _refreshing = true;
         _autostart.Visible = s.Installed;
         _autostart.Checked = s.StartsWithWindows;
-        _rows.SuspendLayout();
-        _rows.Controls.Clear();
-        AddRow(s.WowFolder is not null, "WoW Forever", s.WowFolder ?? "Not found yet.", s.WowFolder is null ? ("Choose folder…", _chooseFolder) : null);
-        AddRow(s.AddonVersion is not null, "Addon",
-            s.AddonVersion is { } v ? $"Version {v} installed. It updates itself." : "Not installed in WoW yet.",
-            s.AddonVersion is null && s.WowFolder is not null ? ("Install addon", _installAddon) : null);
-        AddRow(s.LinkedAs is not null, "Discord link",
-            s.LinkedAs is { } who ? $"Linked as {who}. Your quests sync to the website." : "Link this PC so your quests reach the website.",
-            s.LinkedAs is null ? ("Link Discord…", _link) : null);
-        AddRow(s.WowFolder is not null, "Syncing", s.WowFolder is null
-            ? "Starts once WoW Forever is found."
-            : s.Watching + ". In game, click the compass by the minimap to sync any time.", ("Open website", _openWebsite));
+        _refreshing = false;
+
+        var rows = Rows(s, TrayVisibility.IsShown() == false);
+        var signature = string.Join("\n", rows.Select(r => $"{r.Id}|{r.Mark}|{r.Detail}|{string.Join(",", r.Actions.Select(a => a.Label))}"));
+        if (signature == _shown) return;
+        _shown = signature;
+        ShowRows(rows);
+    }
+
+    private List<RowSpec> Rows(AppStatus s, bool trayHidden)
+    {
+        var rows = new List<RowSpec>();
+        rows.Add(s.WowFolder is { } folder
+            ? new RowSpec("wow", Mark.Ok, "WoW Forever", folder, true)
+            : new RowSpec("wow", Mark.Warn, "WoW Forever",
+                s.OtherWowFound ? "Found World of Warcraft, but not WoW Forever." : "Not found yet.", false, ("&Choose folder…", _do.ChooseFolder)));
+
+        if (s.WowFolder is null)
+            rows.Add(new RowSpec("addon", Mark.Wait, "Addon", "Installs once WoW Forever is found.", false));
+        else if (s.AddonVersion is not { } v)
+            rows.Add(new RowSpec("addon", Mark.Warn, "Addon", "Not installed in WoW yet.", false, ("&Install addon", _do.InstallAddon)));
+        else if (s.AddonProblem is { } problem)
+            rows.Add(new RowSpec("addon", Mark.Warn, "Addon", $"Version {v} installed, but the update didn't go through. {problem}", false, ("&Try again", _do.UpdateAddon)));
+        else
+            rows.Add(new RowSpec("addon", Mark.Ok, "Addon", $"Version {v} installed. It updates itself.", false));
+
+        if (s.Linking)
+            rows.Add(new RowSpec("link", Mark.Wait, "Discord link", s.LinkCode is { } code
+                ? $"Waiting for you in the browser · code {code}. Log in with Discord there and check it shows this code."
+                : "Opening your browser…", false, ("&Cancel", _do.CancelLink)));
+        else if (s.LinkedAs is { } who)
+            rows.Add(new RowSpec("link", Mark.Ok, "Discord link", $"Linked as {who}. Your quests sync to the website.", false));
+        else
+            rows.Add(new RowSpec("link", Mark.Warn, "Discord link", s.LinkProblem ?? "Link this PC so your quests reach the website.", false, ("&Link Discord…", _do.Link)));
+
+        if (s.WowFolder is null)
+            rows.Add(new RowSpec("sync", Mark.Wait, "Syncing", "Starts once WoW Forever is found.", false));
+        else
+            rows.Add(s.Sync switch
+            {
+                SyncState.Ok => new RowSpec("sync", Mark.Ok, "Syncing", s.SyncText + ". Syncs again when you /reload or log out in WoW.", false),
+                SyncState.ReadFailed or SyncState.UploadFailed => new RowSpec("sync", Mark.Warn, "Syncing", s.SyncText, false,
+                    ("&Retry", _do.SyncNow), ("Open &log", _do.OpenLog)),
+                SyncState.NotLinked => new RowSpec("sync", Mark.Wait, "Syncing", s.SyncText + ".", false),
+                _ => new RowSpec("sync", Mark.Wait, "Syncing", s.SyncText + ". In game, click the compass by the minimap to sync any time.", false),
+            });
+
+        if (s.AppUpdate is { } update)
+            rows.Add(new RowSpec("update", Mark.Wait, "App update", update, false));
         if (trayHidden)
-            AddRow(false, "Tray icon", "Windows hid Crewlog's icon. Show it by the clock?", ("Show icon", () => TrayVisibility.Show()));
-        _rows.ResumeLayout();
-        ClientSize = new Size(S(520), S(104 + 10 + 58 + 12) + _rows.Controls.Count * S(68));
+            rows.Add(new RowSpec("tray", Mark.Warn, "Tray icon", "Windows hid Crewlog's icon. Show it by the clock?", false, ("Show &icon", () => TrayVisibility.Show())));
+        return rows;
     }
 
     // Rows use fixed positions: nested auto-sizing layouts in WinForms can loop and freeze the window.
-    private void AddRow(bool ok, string title, string detail, (string Label, Action Run)? action)
+    private void ShowRows(List<RowSpec> rows)
     {
-        var row = new Panel { Width = S(472), Height = S(64), Margin = new Padding(S(0), S(4), S(0), S(0)), BackColor = Bg };
-        var mark = new Label { Text = ok ? "✓" : "!", Size = new Size(S(26), S(26)), Location = new Point(S(0), S(12)), TextAlign = ContentAlignment.MiddleCenter,
-            Font = new Font("Segoe UI", 11f, FontStyle.Bold), ForeColor = ok ? Color.White : Band, BackColor = ok ? Teal : Gold };
-        var textWidth = S(action is null ? 430 : 290);
-        var head = new Label { Text = title, AutoSize = false, Size = new Size(textWidth, S(20)), Location = new Point(S(38), S(4)), ForeColor = Ink,
-            Font = new Font("Segoe UI Semibold", 10f), UseMnemonic = false };
-        var body = new Label { Text = detail, AutoSize = false, Size = new Size(textWidth, S(36)), Location = new Point(S(38), S(24)), ForeColor = Muted,
-            Font = new Font("Segoe UI", 9f), UseMnemonic = false, AutoEllipsis = true };
-        row.Controls.AddRange([mark, head, body]);
-        if (action is { } a)
+        // Keep the keyboard where it was: on the same button, or the next one still there.
+        var hadFocus = _rows.ContainsFocus;
+        var focusedName = hadFocus ? ActiveControl?.Name : null;
+        var focusedRow = hadFocus ? _rows.Controls.Cast<Control>().ToList().FindIndex(r => r.ContainsFocus) : -1;
+
+        SuspendLayout();
+        _rows.SuspendLayout();
+        var old = _rows.Controls.Cast<Control>().ToList();
+        _rows.Controls.Clear();
+        foreach (var c in old)
         {
-            var b = Button(a.Label, primary: !ok);
-            b.AutoSize = false;
-            b.Size = new Size(S(140), S(34));
-            b.Location = new Point(row.Width - b.Width, 12);
-            b.Click += (_, _) => { a.Run(); Refresh(); };
-            row.Controls.Add(b);
+            foreach (var l in c.Controls.OfType<Label>()) Tips.SetToolTip(l, null);
+            c.Dispose();
         }
-        _rows.Controls.Add(row);
+        var y = S(10);
+        foreach (var spec in rows)
+        {
+            var row = Row(spec);
+            row.Location = new Point(S(22), y);
+            _rows.Controls.Add(row);
+            y += row.Height + S(6);
+        }
+        _rows.ResumeLayout();
+        ClientSize = new Size(S(Width96), S(Header96) + y + S(4) + S(Footer96));
+        ResumeLayout();
+
+        if (!hadFocus) return;
+        var target = (focusedName is { Length: > 0 } ? _rows.Controls.Find(focusedName, true).FirstOrDefault() : null)
+            ?? _rows.Controls.Cast<Control>().Skip(Math.Max(0, focusedRow)).SelectMany(r => r.Controls.OfType<Button>()).FirstOrDefault()
+            ?? AcceptButton as Control;
+        target?.Focus();
     }
 
-    private Button Button(string text, bool primary)
+    private Panel Row(RowSpec spec)
     {
-        var b = new Button { Text = text, AutoSize = true, MinimumSize = new Size(0, S(34)), Padding = new Padding(S(10), S(0), S(10), S(0)), FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand };
-        b.FlatAppearance.BorderSize = primary ? 0 : 1;
-        b.FlatAppearance.BorderColor = Ink;
-        b.BackColor = primary ? Gold : Bg;
-        b.ForeColor = primary ? Band : Ink;
-        b.Font = new Font("Segoe UI Semibold", 9.5f);
-        return b;
-    }
+        var width = S(Width96 - 44);
+        var row = new Panel { Width = width, BackColor = Bg, Name = spec.Id, AccessibleName = spec.Title };
+        var (markBg, markFg, markText, markName) = spec.Mark switch
+        {
+            Mark.Ok => (HighContrast ? SystemColors.Highlight : Teal, HighContrast ? SystemColors.HighlightText : Color.White, "✓", "Done"),
+            Mark.Warn => (HighContrast ? SystemColors.WindowText : Gold, HighContrast ? SystemColors.Window : Band, "!", "Needs you"),
+            _ => (HighContrast ? SystemColors.Window : Rule, Ink, "…", "Waiting"),
+        };
+        var mark = new Label { Text = markText, Size = S(26, 26), TextAlign = ContentAlignment.MiddleCenter, Font = F(11f, FontStyle.Bold), ForeColor = markFg, BackColor = markBg, AccessibleName = markName, UseMnemonic = false };
+        if (HighContrast && spec.Mark == Mark.Wait) mark.BorderStyle = BorderStyle.FixedSingle;
 
-    private static bool IsDarkMode()
-    {
-        using var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
-        return key?.GetValue("AppsUseLightTheme") is int v && v == 0;
+        // Buttons first: the text gets what's left of the row.
+        var buttons = spec.Actions.Select(a =>
+        {
+            var b = MakeButton(a.Label, primary: spec.Mark == Mark.Warn && a == spec.Actions[0]);
+            b.Name = spec.Id + ":" + a.Label;
+            b.Click += (_, _) => { a.Run(); if (!IsDisposed) BeginInvoke(new Action(RefreshState)); };
+            return b;
+        }).ToList();
+        var buttonSizes = buttons.Select(b => b.GetPreferredSize(Size.Empty)).ToList();
+        var buttonsWidth = buttonSizes.Sum(z => z.Width) + Math.Max(0, buttons.Count - 1) * S(6);
+        var textLeft = S(38);
+        var textWidth = width - textLeft - (buttons.Count > 0 ? buttonsWidth + S(12) : 0);
+
+        var headFont = F(10f, FontStyle.Regular, "Segoe UI Semibold");
+        var bodyFont = F(9f);
+        var headHeight = TextRenderer.MeasureText("Ag", headFont).Height + S(2);
+        var head = new Label { Text = spec.Title, AutoSize = false, Size = new Size(textWidth, headHeight), Location = new Point(textLeft, S(4)), ForeColor = Ink, Font = headFont, UseMnemonic = false };
+        var flags = TextFormatFlags.WordBreak | TextFormatFlags.TextBoxControl | TextFormatFlags.NoPrefix;
+        var bodyHeight = spec.OneLine
+            ? TextRenderer.MeasureText("Ag", bodyFont).Height
+            : TextRenderer.MeasureText(spec.Detail, bodyFont, new Size(textWidth, int.MaxValue), flags).Height;
+        var body = new Label { Text = spec.Detail, AutoSize = false, Size = new Size(textWidth, bodyHeight + S(2)), Location = new Point(textLeft, head.Bottom), ForeColor = Muted, Font = bodyFont, UseMnemonic = false, AutoEllipsis = spec.OneLine };
+        if (spec.OneLine) Tips.SetToolTip(body, spec.Detail);
+
+        row.Height = Math.Max(S(56), Math.Max(body.Bottom + S(8), (buttonSizes.Count > 0 ? buttonSizes.Max(z => z.Height) : 0) + S(16)));
+        mark.Location = new Point(0, Math.Min(S(12), (row.Height - mark.Height) / 2));
+        row.Controls.AddRange([mark, head, body]);
+        var x = width - buttonsWidth;
+        for (var i = 0; i < buttons.Count; i++)
+        {
+            buttons[i].Location = new Point(x, (row.Height - buttonSizes[i].Height) / 2);
+            x += buttonSizes[i].Width + S(6);
+            row.Controls.Add(buttons[i]);
+        }
+        return row;
     }
 }

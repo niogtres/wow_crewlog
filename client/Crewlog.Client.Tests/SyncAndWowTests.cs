@@ -1,3 +1,4 @@
+using Crewlog.Client.Core.Server;
 using Crewlog.Client.Core;
 using Crewlog.Client.Core.Sync;
 using Crewlog.Client.Core.Wow;
@@ -79,6 +80,35 @@ public class WowInstallLocatorTests
         using var tmp = new TempDir();
         Directory.CreateDirectory(tmp.Combine("WTF"));
         Assert.Single(WowInstallLocator.FlavorsIn(tmp.Path));
+    }
+
+    [Fact]
+    public void Searching_only_picks_forever_and_a_chosen_folder_prefers_it()
+    {
+        using var tmp = new TempDir();
+        Directory.CreateDirectory(tmp.Combine("_retail_", "WTF"));
+        Directory.CreateDirectory(tmp.Combine("_classic_", "WTF"));
+        var others = WowInstallLocator.FlavorsIn(tmp.Path).ToList();
+        Assert.Null(AppConfig.PickFlavor(null, () => others));
+
+        Directory.CreateDirectory(tmp.Combine("_forever_", "WTF"));
+        Assert.Equal("_forever_", AppConfig.PickFlavor(tmp.Path, () => [])?.Name);
+        Assert.Equal("_forever_", AppConfig.PickFlavor(null, () => WowInstallLocator.FlavorsIn(tmp.Path).ToList())?.Name);
+        // A flavour folder the player chose stays chosen.
+        Assert.Equal("_retail_", AppConfig.PickFlavor(tmp.Combine("_retail_"), () => [])?.Name);
+    }
+}
+
+public class FriendlyErrorTests
+{
+    [Fact]
+    public void Says_what_went_wrong_in_plain_words()
+    {
+        Assert.Equal("Can't reach crewlog.dk. Check your internet and try again.",
+            FriendlyError.Describe(new HttpRequestException("No such host is known."), "https://crewlog.dk"));
+        Assert.Equal(FriendlyError.Trouble, FriendlyError.Describe(new ServerException("x", System.Net.HttpStatusCode.BadGateway)));
+        Assert.Equal(FriendlyError.TooSlow, FriendlyError.Describe(new TaskCanceledException()));
+        Assert.True(FriendlyError.IsUnlinked(new ServerException("x", System.Net.HttpStatusCode.Unauthorized)));
     }
 }
 

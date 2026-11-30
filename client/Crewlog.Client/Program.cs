@@ -4,6 +4,9 @@ internal static class Program
 {
     public const string ShowEventName = @"Local\Crewlog.Client.ShowStatus";
 
+    /// <summary>Restart after an update the player asked for: open the status window again.</summary>
+    public const string ShowStatusArg = "--show-status";
+
     [STAThread]
     private static void Main(string[] args)
     {
@@ -35,6 +38,7 @@ internal static class Program
         // Started at Windows login (the Run entry adds --autostart): stay quiet in the tray. Started by hand or right
         // after installing: open the status window so it's clear Crewlog is running and what's left to do.
         var autostart = args.Contains("--autostart", StringComparer.OrdinalIgnoreCase);
-        Application.Run(new TrayApp(showStatus: !autostart || AppInstall.FirstRun, show));
+        var showStatus = args.Contains(ShowStatusArg, StringComparer.OrdinalIgnoreCase) || !autostart || AppInstall.FirstRun;
+        Application.Run(new TrayApp(showStatus, show));
     }
 }

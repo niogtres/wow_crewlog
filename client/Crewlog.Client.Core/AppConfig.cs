@@ -62,14 +62,18 @@ public sealed class AppConfig
         File.WriteAllText(path, JsonSerializer.Serialize(this, Json));
     }
 
-    /// <summary>The configured flavor folder if it still exists, otherwise the best auto-detected one.</summary>
-    public WowFlavorFolder? ResolveFlavor()
+    /// <summary>The configured flavor folder if it still exists, otherwise an auto-detected WoW Forever one.</summary>
+    public WowFlavorFolder? ResolveFlavor() => PickFlavor(WowFlavorPath, WowInstallLocator.FindAll);
+
+    /// <summary>
+    /// A folder the player chose wins (Forever first when it holds several flavours). Found by searching, only a
+    /// Forever folder counts: other flavours (_retail_, _classic_, …) don't run the addon.
+    /// </summary>
+    public static WowFlavorFolder? PickFlavor(string? configured, Func<IReadOnlyList<WowFlavorFolder>> findAll)
     {
-        if (!string.IsNullOrWhiteSpace(WowFlavorPath))
-        {
-            var configured = WowInstallLocator.FlavorsIn(WowFlavorPath).FirstOrDefault();
-            if (configured is not null) return configured;
-        }
-        return WowInstallLocator.FindAll().FirstOrDefault();
+        if (!string.IsNullOrWhiteSpace(configured)
+            && WowInstallLocator.FlavorsIn(configured).OrderByDescending(f => f.LooksLikeForever).FirstOrDefault() is { } chosen)
+            return chosen;
+        return findAll().FirstOrDefault(f => f.LooksLikeForever);
     }
 }
