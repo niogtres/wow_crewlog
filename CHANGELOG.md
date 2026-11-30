@@ -2,6 +2,10 @@
 
 What changed in the Crewlog app and addon, newest first.
 
+## 0.9.14 — 2026-11-30
+- Addon: At vendors in the compass menu can sell your grey items and repair your gear with your own gold as you open a vendor, and says in chat what it did. Both are off unless you turn them on (also /cl junk and /cl repair); hold Shift as you open a vendor to do it yourself.
+- Addon: the compass tooltip's Crew and the crew lines on quest tooltips show only the toons in the journals of the toon you're playing.
+
 ## 0.9.13 — 2026-11-29
 - Addon: "Sort quest tracker by route" puts the next stop's quests at the top of the tracker, instead of at the bottom.
 
