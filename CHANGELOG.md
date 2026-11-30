@@ -2,6 +2,20 @@
 
 What changed in the Crewlog app and addon, newest first.
 
+## 0.9.18 — 2026-11-30
+- Addon: your crew's progress says how fresh it is: a party member who has gone quiet shows "last seen 3 min ago" instead of live, synced progress shows how old it is, and so does the note when a turn-in waits for a crewmate.
+- Addon: every entry in the compass menu explains itself when you point at it.
+- Addon: Crew on quest tooltips can be switched off in the compass menu (/cl tips).
+- Addon: the arrow has a × to hide it, only takes clicks on itself and its buttons, and its text is easier to read over bright ground. The route moves on as you reach its stops, arrow or not.
+- Addon: route lines get thinner from one leg to the next, so they're easy to tell apart without relying on colour.
+- Addon: "Only tell me when something needs me" (/cl quiet) keeps chat at vendors and quest givers to what you have to act on. /cl help lists the commands; /cl status shows the settings.
+- Addon: the crew window keeps up as you accept, finish and hand in quests, and remembers where you put it.
+- App: the Status window shows what's really going on: a ✓ only when syncing works, otherwise what went wrong in plain words and a button to fix it. It updates while it's open and shows the code to check while you link Discord.
+- App: the windows follow Windows display scaling, dark mode and high-contrast themes, and work from the keyboard.
+- App: a click on the tray icon opens Crewlog; logs, the WoW folder and the server address are under Troubleshooting in the tray menu.
+- App: only WoW: Forever is picked up by itself; when it finds another World of Warcraft instead, it says so.
+- App: the Journals window has an Open journal button.
+
 ## 0.9.17 — 2026-11-30
 - Addon: where the route on the map takes the same road there and back, that stretch shows both legs' colours in turn instead of one hiding the other.
 
