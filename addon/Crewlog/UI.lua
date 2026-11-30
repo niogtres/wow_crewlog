@@ -79,12 +79,15 @@ function UI.MenuItems()
     { text = "Crew", run = function() Crew.Show(guid(), "crew") end },
     { text = "Next up", run = function() Crew.Show(guid(), "next") end },
     UI.RouteItem(),
-    { text = "Member colours", isOn = function() return db.ui.colors == true end, run = function() Live.setColors(not db.ui.colors) end },
-    { text = "Markers over party", isOn = function() return db.ui.markers == true end,
-      run = function()
-        local ok, why = Live.setMarkers(not db.ui.markers)
-        if not ok then say("can't change markers " .. why) end
-      end },
+    { text = "Party", children = {
+      { title = "With party members running Crewlog" },
+      { text = "Member colours", isOn = function() return db.ui.colors == true end, run = function() Live.setColors(not db.ui.colors) end },
+      { text = "Markers over party", isOn = function() return db.ui.markers == true end,
+        run = function()
+          local ok, why = Live.setMarkers(not db.ui.markers)
+          if not ok then say("can't change markers " .. why) end
+        end },
+    } },
     { text = "Upload my party's progress", hint = "your syncs carry crewmates' progress to the website, for those who allow it",
       isOn = function() return Live.relayOn() == true end,
       run = function()

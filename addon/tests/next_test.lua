@@ -117,7 +117,7 @@ local db = CrewlogDB
 local items = ns.UI.MenuItems()
 local names = {}
 for _, it in ipairs(items) do names[#names + 1] = it.text end
-check(table.concat(names, ",") == "Sync now,Crew,Next up,Route on map,Member colours,Markers over party,Upload my party's progress,At vendors,At quest givers,Hide minimap button", "menu items: " .. table.concat(names, ","))
+check(table.concat(names, ",") == "Sync now,Crew,Next up,Route on map,Party,Upload my party's progress,At vendors,At quest givers,Hide minimap button", "menu items: " .. table.concat(names, ","))
 local kind, frame = ns.UI.Menu(UIParent)                       -- no MenuUtil in the harness: our own menu
 check(kind == "own" and frame and #frame.buttons == 12, "fallback menu with twelve entries (route choices inline)")
 check(#ns.Route.journals() == 1 and ns.Route.journals()[1].title == "Tuesday crew", "only journals this toon is in offer a route")
@@ -149,7 +149,8 @@ end }
 check(ns.UI.Menu(UIParent) == "native", "the game's own menu when it exists")
 check(built[1] == "title:Crewlog" and built[5] == "button:Route on map" and built[6] == "subtitle:Show"
   and built[7]:find("^radio:Tuesday crew .*2 stops in Durotar.*:false$")
-  and built[8] == "check:Member colours:true" and built[9] == "check:Markers over party:false", "native menu: title, buttons, route submenu, checkboxes with state: " .. table.concat(built, ","))
+  and built[8] == "button:Party" and built[10] == "subcheck:Member colours:true" and built[11] == "subcheck:Markers over party:false"
+  and built[12] == "check:Upload my party's progress:false", "native menu: title, buttons, route and party submenus, checkboxes with state: " .. table.concat(built, ","))
 MenuUtil = nil
 
 -- The toon's own route ("Just me", the toon page's map) comes first; another toon's own route isn't offered.
