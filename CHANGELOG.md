@@ -2,6 +2,9 @@
 
 What changed in the Crewlog app and addon, newest first.
 
+## 0.9.23 — 2026-12-01
+- Addon: after a sync that sent updates, the Sync button (the compass, and the hotbar's) glows for a few seconds: one more sync brings your crew's news back. The compass tooltip says so until it's in.
+
 ## 0.9.22 — 2026-12-01
 - Addon: the hotbar's buttons are actions only, now with Sort quest tracker by route; settings stay in the compass menu.
 
