@@ -12,10 +12,9 @@ local SLOTS = 3
 local db, frame
 
 local function guid() return ns.Collector.guid() end
-local function toggle(get, set) return { isOn = get, run = function() set(not get()) end } end
-local function with(t, extra) for k, v in pairs(extra) do t[k] = v end return t end
 
--- What a slot can do. `short` fits on the button; `text` is the name in the chooser and the tooltip.
+-- What a slot can do: actions, not settings (those stay in the compass menu). `short` fits on the button; `text` is the
+-- name in the chooser and the tooltip.
 Bar.ACTIONS = {
   { id = "crew", short = "Crew", text = "Crew window", hint = "Your journal crew, and crewmates in your group, live",
     run = function() ns.Crew.Toggle(guid(), "crew") end },
@@ -25,20 +24,8 @@ Bar.ACTIONS = {
     run = function() ns.Route.reached() end },
   { id = "prevstop", short = "< Stop", text = "Previous stop", hint = "Back to the route's stop before",
     run = function() ns.Route.back() end },
-  with({ id = "arrow", short = "Arrow", text = "Arrow to the next stop", hint = "Shows or hides the arrow" },
-    toggle(function() return ns.Arrow.on() end, function(on) ns.Arrow.setOn(on) end)),
-  with({ id = "tips", short = "Tips", text = "Crew on quest tooltips", hint = "Who in your crew has a quest, on its tooltip" },
-    toggle(function() return ns.Tooltips.on() end, function(on) ns.Tooltips.setOn(on) end)),
-  with({ id = "quiet", short = "Quiet", text = "Only tell me when something needs me", hint = "Less chat at vendors and quest givers" },
-    toggle(function() return ns.UI.quietOn() end, function(on) ns.UI.setQuiet(on) end)),
-  with({ id = "junk", short = "Junk", text = "Sell grey items", hint = "As you open a vendor" },
-    toggle(function() return ns.Vendor.junkOn() end, function(on) ns.Vendor.setJunk(on) end)),
-  with({ id = "repair", short = "Repair", text = "Repair with your gold", hint = "As you open a vendor" },
-    toggle(function() return ns.Vendor.repairOn() end, function(on) ns.Vendor.setRepair(on) end)),
-  with({ id = "accept", short = "Accept", text = "Accept quests", hint = "As you talk to a quest giver" },
-    toggle(function() return ns.Givers.acceptOn() end, function(on) ns.Givers.setAccept(on) end)),
-  with({ id = "turnin", short = "Turn in", text = "Turn in quests", hint = "As you talk to a quest giver" },
-    toggle(function() return ns.Givers.turnInOn() end, function(on) ns.Givers.setTurnIn(on) end)),
+  { id = "sort", short = "Sort", text = "Sort quest tracker by route", hint = "Once: the quests of the next stops first",
+    run = function() ns.Route.sortTracker() end },
   { id = "menu", short = "Menu", text = "The Crewlog menu", hint = "Everything else, as on the compass",
     run = function(button) ns.UI.Menu(button) end },
 }

@@ -445,15 +445,19 @@ do
   Bar.setOn(true)
   check(Bar.on() and Bar.frame() ~= nil and db.ui.bar == true, "hotbar: on from its setter")
   check(Bar.slot(1).id == "crew" and Bar.slot(2).id == "next" and Bar.slot(3).id == "nextstop", "hotbar: Crew window, Next up and Next stop to start with")
-  Bar.setSlot(2, "tips")
-  check(Bar.slot(2).id == "tips" and db.ui.barSlots[2] == "tips" and db.ui.barSlots[1] == "crew", "hotbar: a chosen action is remembered")
+  check(Bar.action("tips") == nil and Bar.action("arrow") == nil, "hotbar: settings aren't actions (they stay in the compass menu)")
+  Bar.setSlot(2, "sort")
+  check(Bar.slot(2).id == "sort" and db.ui.barSlots[2] == "sort" and db.ui.barSlots[1] == "crew", "hotbar: a chosen action is remembered")
   Bar.setSlot(3, "no-such-action")
   check(Bar.slot(3).id == "nextstop", "hotbar: an unknown action is ignored")
   local frame = Bar.frame()
-  local before = ns.Tooltips.on()
+  local sorted, sortTracker = 0, ns.Route.sortTracker
+  ns.Route.sortTracker = function() sorted = sorted + 1 end
   frame.slots[2].scripts.OnClick(frame.slots[2], "LeftButton")
-  check(ns.Tooltips.on() == not before, "hotbar: a click runs the button's action")
-  frame.slots[2].scripts.OnClick(frame.slots[2], "LeftButton")
+  ns.Route.sortTracker = sortTracker
+  check(sorted == 1, "hotbar: a click runs the button's action (Sort quest tracker by route)")
+  db.ui.barSlots[3] = "tips"
+  check(Bar.slot(3).id == "nextstop", "hotbar: a slot saved with an action that's gone falls back to its default")
   frame.slots[1].scripts.OnClick(frame.slots[1], "RightButton")   -- no game menu here: the next action in the list
   check(Bar.slot(1).id == "next", "hotbar: right-click without the game's menu moves on to the next action")
   local reloads = H.reloads
