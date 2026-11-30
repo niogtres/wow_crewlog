@@ -139,7 +139,7 @@ check(Live.peers[CARL].quests[42] and Live.peers[CARL].quests[42].title:find("||
 -- 9. Crew window: live party on top, shared quests marked, journal duplicates collapsed.
 Crewlog_Inbox = { journals = { { title = "Tuesday crew", toons = { { guid = BOB, name = "Brogg", quests = {} } } } } }
 local text = table.concat(ns.Crew.lines(Crewlog_Inbox, st.guid, ns.Crew.myQuests(), Live.list()), "\n")
-check(text:find("Live in your party", 1, true) and text:find("Brogg", 1, true) and text:find("you too", 1, true), "crew window shows the live party")
+check(text:find("Live in your group", 1, true) and text:find("Brogg", 1, true) and text:find("you too", 1, true), "crew window shows the live party")
 check(text:find("(live above)", 1, true), "journal toon who is live isn't repeated")
 check(text:find("9/10", 1, true), "live progress shown")
 check(text:find("just now", 1, true) and not text:find("last seen", 1, true), "a peer heard from lately is live")

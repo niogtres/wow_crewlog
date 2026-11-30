@@ -1,5 +1,5 @@
 -- Party relay (Live.lua + Sign.lua): HMAC-SHA256, signed snapshots with position and turn-ins, and what a crewmate
--- with "Upload my party's progress" on keeps for their app.
+-- with "Upload my crew's progress" on keeps for their app.
 -- Run from the repo root: lua5.1 addon/tests/relay_test.lua
 local H = dofile("addon/tests/harness.lua")
 local st = H.state
@@ -84,7 +84,7 @@ H.advance(3)
 check(kinds(H.sent) == "HBLPE", "no key: no S message, got " .. kinds(H.sent))
 check(find(H.sent, "P") == "P|" .. st.guid .. "|1|1411|432|689", "position in tenths of a percent: " .. tostring(find(H.sent, "P")))
 
--- 3. Bob receives it; with party upload off nothing is kept, even when signed.
+-- 3. Bob receives it; with crew upload off nothing is kept, even when signed.
 H.sent = {}
 Crewlog_Inbox = { relayKeys = { [st.guid] = KEY } }
 Live.sync()
@@ -94,11 +94,11 @@ local signedSnap = H.sent
 H.sent = {}
 deliverAsBob(signedSnap)
 check(Live.peers[BOB] and Live.peers[BOB].pos and Live.peers[BOB].pos.map == 1411, "a peer's position is decoded")
-check(db.relay == nil, "party upload off: nothing kept for relaying")
+check(db.relay == nil, "crew upload off: nothing kept for relaying")
 
 -- 4. Party upload on: the signed snapshot is kept, and its text verifies with the owner's key.
 SlashCmdList.CREWLOG("relay")
-check(Live.relayOn(), "/cl relay turns party upload on")
+check(Live.relayOn(), "/cl relay turns crew upload on")
 deliverAsBob(signedSnap)
 local r = db.relay and db.relay[BOB]
 check(r and r.s and r.sig and #r.sig == 32, "the signed snapshot is kept")
@@ -141,7 +141,7 @@ db.relay = nil
 for _, m in ipairs(H.sent) do H.fire("CHAT_MSG_ADDON", m.prefix, (m.msg:gsub(st.guid:gsub("%-", "%%-"), "Player-6949-0C0C0C0C")), "WHISPER", "Stranger") end
 check(db.relay == nil or db.relay["Player-6949-0C0C0C0C"] == nil, "a whispered snapshot is ignored")
 
--- 8. Turning party upload off forgets what was kept.
+-- 8. Turning crew upload off forgets what was kept.
 deliverAsBob(H.sent)
 check(db.relay and db.relay[BOB], "kept again")
 SlashCmdList.CREWLOG("relay")

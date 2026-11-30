@@ -149,7 +149,7 @@ local db = CrewlogDB
 local items = ns.UI.MenuItems()
 local names = {}
 for _, it in ipairs(items) do names[#names + 1] = it.text end
-check(table.concat(names, ",") == "Sync now,Crew,Next up,Crew on quest tooltips,Route on map,Party,Upload my party's progress,At vendors,At quest givers,Hide minimap button", "menu items: " .. table.concat(names, ","))
+check(table.concat(names, ",") == "Sync now,Crew window,Next up,Route on map,Crew,At vendors,At quest givers,Hide minimap button", "menu items: " .. table.concat(names, ","))
 local kind, frame = ns.UI.Menu(UIParent)                       -- no MenuUtil in the harness: our own menu
 -- A row of the fallback menu by its label (headings and notes have no item to run).
 local function row(f, text, any)
@@ -159,7 +159,7 @@ local function row(f, text, any)
   end
 end
 check(kind == "own" and frame and row(frame, "Route on map", true) and not row(frame, "Route on map")
-  and row(frame, "With party members running Crewlog", true) and row(frame, "Hold Shift as you talk", true),
+  and row(frame, "Crewmates in your group running Crewlog", true) and row(frame, "Hold Shift as you talk", true),
   "fallback menu keeps each submenu's name and titles as headings")
 check(#ns.Route.journals() == 1 and ns.Route.journals()[1].title == "Tuesday crew", "only journals this toon is in offer a route")
 check(row(frame, "Tuesday crew") and row(frame, "Tuesday crew").label.text:find("2 stops in Durotar", 1, true),
@@ -175,11 +175,11 @@ check(clear[#clear].text == "Clear route", "Clear route offered once a route is 
 clear[#clear].run()
 check(db.ui.route == nil and ns.Route.current() == nil, "Clear route takes it off the map")
 frame = select(2, ns.UI.Menu(UIParent))
-row(frame, "Member colours").scripts.OnClick()
-check(db.ui.colors == true and H.chat[#H.chat]:find("member colours on", 1, true), "menu toggles member colours and says so")
+row(frame, "Crewmate colours").scripts.OnClick()
+check(db.ui.colors == true and H.chat[#H.chat]:find("crewmate colours on", 1, true), "menu toggles crewmate colours and says so")
 local said = #H.chat
 SlashCmdList.CREWLOG("colors")
-check(not db.ui.colors and #H.chat == said + 1 and H.chat[#H.chat]:find("member colours off", 1, true), "/cl colors says it once, the same way")
+check(not db.ui.colors and #H.chat == said + 1 and H.chat[#H.chat]:find("crewmate colours off", 1, true), "/cl colors says it once, the same way")
 SlashCmdList.CREWLOG("colors")
 frame = select(2, ns.UI.Menu(UIParent))
 row(frame, "Sync now").scripts.OnClick()
@@ -209,13 +209,15 @@ MenuUtil = { CreateContextMenu = function(_, gen)
              CreateCheckbox = function(_, t, isOn) built[#built + 1] = "check:" .. t .. ":" .. tostring(isOn()) return element(t) end })
 end }
 check(ns.UI.Menu(UIParent) == "native", "the game's own menu when it exists")
-check(built[1] == "title:Crewlog" and built[5] == "check:Crew on quest tooltips:true" and built[6] == "button:Route on map"
-  and built[7] == "subtitle:Show" and built[8]:find("^radio:Tuesday crew .*2 stops in Durotar.*:false$")
-  and built[9] == "button:Party" and built[11] == "subcheck:Member colours:true" and built[12] == "subcheck:Markers over party:false"
-  and built[13] == "check:Upload my party's progress:false", "native menu: title, buttons, route and party submenus, checkboxes with state: " .. table.concat(built, ","))
+check(built[1] == "title:Crewlog" and built[3] == "button:Crew window" and built[5] == "button:Route on map"
+  and built[6] == "subtitle:Show" and built[7]:find("^radio:Tuesday crew .*2 stops in Durotar.*:false$")
+  and built[8] == "button:Crew" and built[9] == "subtitle:With your crew" and built[10] == "subcheck:Crew on quest tooltips:true"
+  and built[11] == "subcheck:Upload my crew's progress:false" and built[12] == "subtitle:Crewmates in your group running Crewlog"
+  and built[13] == "subcheck:Crewmate colours:true" and built[14] == "subcheck:Markers over crewmates:false",
+  "native menu: title, buttons, route and crew submenus, checkboxes with state: " .. table.concat(built, ","))
 check(tips["Sync now"] and tips["Sync now"]:find("Reloads your UI", 1, true), "native menu: Sync now says it reloads the UI")
-check(tips["Markers over party"] and tips["Markers over party"]:find("friendly nameplates", 1, true), "native menu: markers say they turn on friendly nameplates")
-check(tips["Upload my party's progress"] and tips["Only tell me when something needs me"] and tips["Party"], "native menu: checkboxes and submenus carry their hints")
+check(tips["Markers over crewmates"] and tips["Markers over crewmates"]:find("friendly nameplates", 1, true), "native menu: markers say they turn on friendly nameplates")
+check(tips["Upload my crew's progress"] and tips["Only tell me when something needs me"] and tips["Crew"], "native menu: checkboxes and submenus carry their hints")
 MenuUtil = nil
 
 -- The toon's own route ("Just me", the toon page's map) comes first; another toon's own route isn't offered.

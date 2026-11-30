@@ -47,7 +47,7 @@ end
 
 -- Party members running Crewlog, live. live = Live.list() entries { guid, peer }.
 local function liveLines(out, live, myQuests)
-  out[#out + 1] = GOLD .. "Live in your party|r"
+  out[#out + 1] = GOLD .. "Live in your group|r"
   for _, e in ipairs(live) do
     local p = e.peer
     local name = (ns.Live and ns.Live.hex(e.guid) or WHITE) .. (p.name or "?") .. "|r"
@@ -118,7 +118,7 @@ function Crew.tooltip(tt, myGuid)
   local live = ns.Live and ns.Live.list() or {}
   if #live > 0 then
     tt:AddLine(" ")
-    tt:AddLine(GOLD .. "Party|r " .. MUTED .. string.format("%d with Crewlog, live", #live))
+    tt:AddLine(GOLD .. "In your group|r " .. MUTED .. string.format("%d with Crewlog, live", #live))
     for _, e in ipairs(live) do
       local n = 0
       for _ in pairs(e.peer.quests) do n = n + 1 end

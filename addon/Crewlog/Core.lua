@@ -66,8 +66,8 @@ local HELP = {
   { "/cl sync", "sync now (reloads your UI for a moment; logging out syncs too)" },
   { "/cl status", "what's on and how fresh your crew data is" },
   { "/way Durotar 42.9 69.2", "a map pin from coordinates copied on the website (/cl way … when a waypoint addon owns /way)" },
-  { "/cl colors", "a colour per party member" },
-  { "/cl markers", "a compass over party members' heads" },
+  { "/cl colors", "a colour per crewmate in your group" },
+  { "/cl markers", "a compass over crewmates' heads" },
   { "/cl relay", "your syncs also upload crewmates' progress" },
   { "/cl junk", "sell grey items as you open a vendor" },
   { "/cl repair", "repair as you open a vendor" },
@@ -96,7 +96,7 @@ local function status()
   for _, e in ipairs(live) do if ns.Live.fresh(e.peer) then fresh = fresh + 1 end end
   local relayed = 0
   for _ in pairs(db.relay or {}) do relayed = relayed + 1 end
-  say(string.format("party: %s · member colours %s · markers %s · party upload %s",
+  say(string.format("group: %s · crewmate colours %s · markers %s · crew upload %s",
     ns.Live.channel() and (fresh .. " with Crewlog, live" .. (#live > fresh and (", " .. (#live - fresh) .. " gone quiet") or "")) or "not in a group",
     onOff(db.ui.colors), onOff(db.ui.markers), ns.Live.relayOn() and ("on (" .. relayed .. " waiting)") or "off"))
   say(string.format("at vendors: sell grey items %s · repair %s · at quest givers: accept %s · turn in %s · quiet %s · crew on quest tooltips %s",

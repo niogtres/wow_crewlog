@@ -116,7 +116,7 @@ end
 -- Party relay ---------------------------------------------------------------------------------
 -- A toon's owner can let crewmates' syncs carry the toon's progress to the website while they're grouped (toon page on
 -- the website). The website then puts a secret key for the toon into its owner's Inbox; only that PC has it. Our
--- snapshots are signed with it, and a crewmate who has "Upload my party's progress" on stores the last signed
+-- snapshots are signed with it, and a crewmate who has "Upload my crew's progress" on stores the last signed
 -- snapshot of each party member for their app to upload. The website checks the signature, so a crewmate can pass a
 -- snapshot along but never change or invent one.
 
@@ -184,8 +184,8 @@ function Live.relayOn() return db and db.ui and db.ui.relay == true end
 function Live.setRelay(on)
   db.ui.relay = on or nil
   if not on then db.relay = nil end
-  U.say(on and "party upload on: your syncs also carry the progress of journal crewmates in your group who allow it on the website."
-    or "party upload off: your syncs carry only your own toons.")
+  U.say(on and "crew upload on: your syncs also carry the progress of journal crewmates in your group who allow it on the website."
+    or "crew upload off: your syncs carry only your own toons.")
 end
 
 -- Keep a peer's signed snapshot for our app to upload (newest per toon, a bounded number, none too old).
@@ -494,7 +494,7 @@ function Live.setMarkers(on)
     db.ui.markersCVar = nil
   end
   Live.refreshMarkers()
-  U.say(on and "markers on: party members running Crewlog get a compass over their head (friendly nameplates are on)."
+  U.say(on and "markers on: crewmates in your group running Crewlog get a compass over their head (friendly nameplates are on)."
     or "markers off.")
   return true
 end
@@ -503,8 +503,8 @@ function Live.setColors(on)
   db.ui.colors = on or nil
   Live.refreshMarkers()
   notify()
-  U.say(on and "member colours on: each party member gets their own colour (the same for everyone running Crewlog)."
-    or "member colours off: class colours.")
+  U.say(on and "crewmate colours on: each crewmate in your group gets their own colour (the same for everyone running Crewlog)."
+    or "crewmate colours off: class colours.")
 end
 
 -- Wiring -------------------------------------------------------------------------------------
