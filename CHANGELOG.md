@@ -2,6 +2,9 @@
 
 What changed in the Crewlog app and addon, newest first.
 
+## 0.9.19 — 2026-11-30
+- Addon: the compass menu has a Crew submenu: crew on quest tooltips, uploading your crew's progress, and crewmate colours and markers. The window is Crew window, and the addon says crew for your people and group for whoever you're grouped with.
+
 ## 0.9.18 — 2026-11-30
 - Addon: your crew's progress says how fresh it is: a party member who has gone quiet shows "last seen 3 min ago" instead of live, synced progress shows how old it is, and so does the note when a turn-in waits for a crewmate.
 - Addon: every entry in the compass menu explains itself when you point at it.
