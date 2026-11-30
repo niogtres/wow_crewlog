@@ -92,6 +92,7 @@ function UI.MenuItems()
         say(Live.relayOn() and "your syncs now also upload the progress of journal crewmates in your group who allow it (/cl relay turns it off)."
           or "party upload off: your syncs carry only your own toons.")
       end },
+    UI.VendorItem(),
     { text = "Hide minimap button", hint = "/cl minimap brings it back", run = function()
         UI.SetMinimapShown(false)
         say("minimap button hidden. |cffF2C25B/cl minimap|r shows it again.")
@@ -129,10 +130,21 @@ function UI.RouteItem()
   return { text = "Route on map", children = children }
 end
 
---- Fills one of the game's menus (a root or submenu description) with the route entries.
-function UI.FillRouteMenu(desc)
+-- "At vendors": selling grey items and repairing as a vendor opens (Vendor.lua), each opt-in.
+function UI.VendorItem()
+  local V = ns.Vendor
+  return { text = "At vendors", children = {
+    { title = "As you open a vendor" },
+    { text = "Sell grey items", isOn = function() return V.junkOn() end, run = function() V.setJunk(not V.junkOn()) end },
+    { text = "Repair with your gold", isOn = function() return V.repairOn() end, run = function() V.setRepair(not V.repairOn()) end },
+    { title = "Hold Shift as you open it to do it yourself" },
+  } }
+end
+
+--- Fills one of the game's menus (a root or submenu description) with entries (default: the route's).
+function UI.FillRouteMenu(desc, children)
   local close = function() return MenuResponse and MenuResponse.Close end
-  for _, c in ipairs(UI.RouteItem().children) do
+  for _, c in ipairs(children or UI.RouteItem().children) do
     local label = c.text and (c.text .. (c.hint and (" " .. MUTED .. c.hint .. "|r") or ""))
     if c.divider then desc:CreateDivider()
     elseif c.title then desc:CreateTitle(c.title)
@@ -166,7 +178,7 @@ function UI.Menu(anchor)
       root:CreateTitle("Crewlog")
       for _, it in ipairs(items) do
         if it.children then
-          UI.FillRouteMenu(root:CreateButton(it.text))
+          UI.FillRouteMenu(root:CreateButton(it.text), it.children)
         elseif it.isOn then root:CreateCheckbox(it.text, it.isOn, it.run)
         else root:CreateButton(it.text, it.run) end
       end

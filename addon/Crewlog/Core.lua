@@ -46,6 +46,7 @@ frame:SetScript("OnEvent", function(_, event, ...)
     ns.Live.Start(db, C.guid(), UnitName("player"))
     ns.Tooltips.Start(C.guid)
     ns.Way.Start()
+    ns.Vendor.Start(db)
     ns.Route.Start(db)
     ns.Arrow.Start(db)
     return
@@ -85,6 +86,8 @@ SlashCmdList.CREWLOG = function(msg)
       or "party upload off: your syncs carry only your own toons")
     return
   end
+  if msg == "junk" then ns.Vendor.setJunk(not ns.Vendor.junkOn()) return end
+  if msg == "repair" then ns.Vendor.setRepair(not ns.Vendor.repairOn()) return end
   if msg == "minimap" then
     UI.SetMinimapShown(db.ui.hideMinimap == true)
     say("minimap button " .. (db.ui.hideMinimap and "hidden (/cl minimap shows it again)" or "shown"))
@@ -110,7 +113,8 @@ SlashCmdList.CREWLOG = function(msg)
   say(string.format("party: %s · member colours %s · markers %s · party upload %s", ns.Live.channel() and (live .. " with Crewlog, live") or "not in a group",
     db.ui.colors and "on" or "off", db.ui.markers and "on" or "off",
     ns.Live.relayOn() and ("on (" .. relayed .. " waiting)") or "off"))
+  say(string.format("at vendors: sell grey items %s · repair %s", ns.Vendor.junkOn() and "on" or "off", ns.Vendor.repairOn() and "on" or "off"))
   say("this toon's progress " .. (ns.Live.key() and "may be uploaded by crewmates (allowed on the website)" or "is uploaded only by you"))
   if ns.Live.channel() or ns.Live.stats.sent > 0 then say(ns.Live.statusLine()) end
-  say("Click the |cffF2C25Bcompass|r on the minimap (or |cffF2C25B/cl sync|r) to sync now; logging out syncs too. |cffF2C25B/cl|r (or right-click) shows your crew, |cffF2C25B/cl next|r what to pick up next. Coordinates copied on the website set a map pin: |cffF2C25B/way Durotar 42.9 69.2|r (or |cffF2C25B/cl way …|r when a waypoint addon owns /way). Optional: |cffF2C25B/cl colors|r (a colour per party member), |cffF2C25B/cl markers|r (icon over their heads), |cffF2C25B/cl relay|r (your syncs also upload crewmates' progress). |cffF2C25B/cl minimap|r hides the button.")
+  say("Click the |cffF2C25Bcompass|r on the minimap (or |cffF2C25B/cl sync|r) to sync now; logging out syncs too. |cffF2C25B/cl|r (or right-click) shows your crew, |cffF2C25B/cl next|r what to pick up next. Coordinates copied on the website set a map pin: |cffF2C25B/way Durotar 42.9 69.2|r (or |cffF2C25B/cl way …|r when a waypoint addon owns /way). Optional: |cffF2C25B/cl colors|r (a colour per party member), |cffF2C25B/cl markers|r (icon over their heads), |cffF2C25B/cl relay|r (your syncs also upload crewmates' progress), |cffF2C25B/cl junk|r and |cffF2C25B/cl repair|r (sell grey items and repair as you open a vendor; Shift skips). |cffF2C25B/cl minimap|r hides the button.")
 end

@@ -20,6 +20,7 @@ Crew.lua
 Next.lua
 Tooltips.lua
 Way.lua
+Vendor.lua
 Route.lua
 Route.xml
 Arrow.lua
