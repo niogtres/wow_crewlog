@@ -146,17 +146,23 @@ ns.Live.peers["Player-1-CARL"] = { name = "Carl", at = st.time, quests = { [300]
 talkTo("QUEST_PROGRESS", { id = 300, title = "Boars" })
 check(#clicks == 0 and last():find("waits for your crew", 1, true) and last():find("Carl 3/8", 1, true), "live crewmate not done: waits and says who")
 done()
+ns.Live.peers["Player-1-CARL"].at = st.time - 600
+talkTo("QUEST_PROGRESS", { id = 300, title = "Boars" })
+check(#clicks == 0 and last():find("Carl 3/8 (as of 10 min ago)", 1, true), "a party member gone quiet: says how old the news is: " .. last())
+done()
+ns.Live.peers["Player-1-CARL"].at = st.time
 ns.Live.peers["Player-1-CARL"].quests[300].ready = true
 talkTo("QUEST_PROGRESS", { id = 300, title = "Boars" })
 check(clicks[1] == "continue", "once they're done it goes through")
 done()
 ns.Live.peers["Player-1-CARL"] = nil
 _G.Crewlog_Inbox = { journals = {
-  { title = "Tuesday", toons = { { guid = me, name = "Me" }, { guid = "Player-1-BOB", name = "Brogg", quests = { { id = 301, done = 1, total = 3 } } } } },
+  { title = "Tuesday", toons = { { guid = me, name = "Me" }, { guid = "Player-1-BOB", name = "Brogg", updated = st.time - 7200, quests = { { id = 301, done = 1, total = 3 } } } } },
   { title = "Other", toons = { { guid = "Player-1-ZED", name = "Zed", quests = { { id = 302, done = 0, total = 3 } } } } },
 } }
 talkTo("QUEST_COMPLETE", { id = 301, title = "Scorpids" })
-check(#clicks == 0 and last():find("Brogg 1/3", 1, true), "journal mate not done: waits")
+check(#clicks == 0 and last():find("Brogg 1/3 objectives (as of their last sync, 2 h ago). Click Complete yourself", 1, true),
+  "journal mate not done: waits, says how old their progress is: " .. last())
 done()
 talkTo("QUEST_COMPLETE", { id = 302, title = "Elsewhere" })
 check(clicks[1] == "reward(0)", "someone in a journal this toon isn't in doesn't hold it")
@@ -172,6 +178,22 @@ talkTo("GOSSIP_SHOW", { options = { { name = "Let me browse your goods." } }, gA
 check(#clicks == 0, "a greeting with other options is yours")
 talkTo("QUEST_GREETING", { active = { { title = "Done", done = true, id = 410 } }, available = 2 })
 check(clicks[1] == "active(1)", "quest greeting: the finished quest opens")
+
+-- 6b. Quiet: no word for what went through, still one for what waits.
+ns.UI.setQuiet(true)
+local said = #H.chat
+talkTo("QUEST_DETAIL", { id = 600, title = "Quietly" })
+H.fire("QUEST_ACCEPTED", 600)
+check(clicks[1] == "accept" and #H.chat == said, "quiet: accepted without a word")
+done()
+talkTo("QUEST_DETAIL", { id = 601, title = "Arena", pvp = true })
+check(#clicks == 0 and #H.chat == said + 1 and last():find("yours to accept", 1, true), "quiet: still says what's yours")
+done()
+local quietItem
+for _, it in ipairs(ns.UI.MenuItems()) do if it.text == "At quest givers" then quietItem = it.children[#it.children] end end
+check(quietItem.text == "Only tell me when something needs me" and quietItem.isOn(), "quiet in the At quest givers menu too")
+quietItem.run()
+check(not ns.UI.quietOn(), "and off again from there")
 
 -- 7. Off again.
 SlashCmdList.CREWLOG("accept")

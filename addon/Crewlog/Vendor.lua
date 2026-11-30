@@ -1,11 +1,11 @@
 -- At a vendor (both opt-in, off to start): sell your grey items and repair your gear with your own gold as the vendor's
 -- window opens, and say in chat what it did. Shift held as you open the vendor leaves both to you that time.
 local _, ns = ...
+local U = ns.U
 local Vendor = {}
 ns.Vendor = Vendor
 
-local GOLD = "|cffE3A21A"
-local function say(msg) DEFAULT_CHAT_FRAME:AddMessage(GOLD .. "[Crewlog]|r " .. msg) end
+local say = U.say
 
 local POOR = 0
 local BUYBACK = 12   -- the vendor's Buyback tab holds the last 12 sold: one by one, never more, so all can come back
@@ -13,6 +13,9 @@ local BUYBACK = 12   -- the vendor's Buyback tab holds the last 12 sold: one by 
 local db
 local owed     -- repair cost waiting for the grey items' gold to arrive (PLAYER_MONEY), while the vendor is open
 local atVendor
+
+-- What went as planned ("sold 3 grey items"): said unless the player asked for quiet (db.ui.quiet).
+local function routine(msg) if not (db and db.ui.quiet) then say(msg) end end
 
 --- Copper as "1g 2s 3c".
 function Vendor.money(copper)
@@ -59,7 +62,7 @@ local function sellGreys()
   end
   if sold == 0 then return 0, 0 end
   local items = sold == 1 and "1 grey item" or (sold .. " grey items")
-  say("sold " .. items .. (worth and worth > 0 and (" for " .. Vendor.money(worth)) or "")
+  routine("sold " .. items .. (worth and worth > 0 and (" for " .. Vendor.money(worth)) or "")
     .. (#list > sold and string.format(" (%d more next time: the Buyback tab keeps %d)", #list - sold, BUYBACK) or "") .. ".")
   return sold, worth
 end
@@ -73,7 +76,7 @@ local function repair(coming)
   if money >= cost then
     owed = nil
     RepairAllItems()   -- no argument: your own gold, never the guild's
-    say("repaired your gear for " .. Vendor.money(cost) .. ".")
+    routine("repaired your gear for " .. Vendor.money(cost) .. ".")
   elseif coming and (coming == true or money + coming >= cost) then
     owed = cost        -- the grey items' gold is on its way
   else

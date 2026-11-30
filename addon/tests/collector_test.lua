@@ -179,9 +179,25 @@ check(_G.CrewlogCrewFrame ~= nil, "/cl opens the crew window")
 _G.Crewlog_Inbox = nil
 
 -- 10. slash command does not error
+H.chat = {}
 SlashCmdList.CREWLOG("status")
+local out = table.concat(H.chat, "\n")
+check(#H.chat >= 4 and out:find("quests done", 1, true) and out:find("Crew data from the app: ", 1, true)
+  and not out:find("seq", 1, true), "/cl status: settings and sync state, no internals: " .. out)
+H.chat = {}
 SlashCmdList.CREWLOG("debug")
-check(#H.chat >= 4, "slash output")
+out = table.concat(H.chat, "\n")
+check(out:find("seq", 1, true) and out:find("harvested", 1, true) and out:find("live messages", 1, true) and out:find("event echo on", 1, true),
+  "/cl debug: the internals, and the event echo")
+SlashCmdList.CREWLOG("debug")
+H.chat = {}
+SlashCmdList.CREWLOG("help")
+out = table.concat(H.chat, "\n")
+check(#H.chat > 10 and out:find("/cl status", 1, true) and out:find("/cl quiet", 1, true) and out:find("Shift-click the compass", 1, true),
+  "/cl help: one command per line")
+H.chat = {}
+SlashCmdList.CREWLOG("frobnicate")
+check(#H.chat == 1 and H.chat[1]:find("Unknown command: frobnicate.", 1, true) and H.chat[1]:find("/cl help", 1, true), "an unknown word: one line")
 
 st.map, st.pos = 1411, { 0.4323, 0.6871 }
 H.fire("PLAYER_LEAVING_WORLD")

@@ -1,6 +1,6 @@
 -- A suggested route (the website's route map) on the world map, three stops at a time: the next three numbered stops,
--- each with the way there along the ground (green to the first, blue to the second, grey to the third), and an arrow
--- (Arrow.lua) to the next one. Reaching a stop (or < and > on the arrow or the map's route bar) moves the arrow on and
+-- each with the way there along the ground (green to the first, blue to the second, grey to the third, each thinner
+-- than the one before), and an arrow (Arrow.lua) to the next one. Reaching a stop (or < and > on the arrow or the map's route bar) moves the arrow on and
 -- the stops drawn with it. What to do at each stop is in its tooltip. Either a journal's route or the toon's own
 -- ("Just me", the toon page's map). The Crewlog app writes the routes into Crewlog_Inbox; which one to show is picked
 -- from the compass menu and kept per account (for "Just me" that is always the toon you're playing). Drawn only on the
@@ -9,20 +9,12 @@ local ADDON, ns = ...
 local Route = {}
 ns.Route = Route
 
-local GOLD = "|cffE3A21A"
-local MUTED = "|cff8FA39C"
+local U = ns.U
+local GOLD, MUTED = U.C.GOLD, U.C.MUTED
 local TEMPLATE = "CrewlogRoutePinTemplate"
 local db, provider, updateBar
 
-local function say(msg) DEFAULT_CHAT_FRAME:AddMessage(GOLD .. "[Crewlog]|r " .. msg) end
-local function inbox() return rawget(_G, "Crewlog_Inbox") end
-
-local function hasToon(j, guid)
-  for _, t in ipairs(j.toons or {}) do
-    if t.guid == guid then return true end
-  end
-  return false
-end
+local say, inbox = U.say, U.inbox
 
 --- Key of the toon's own route in the saved choice; journals are kept by title.
 Route.SOLO = "@me"
@@ -37,6 +29,11 @@ Route.COLORS = {
   { 0.62, 0.62, 0.62 },   -- grey
 }
 
+--- How thick the way to each is (pixels, the coloured line; its dark casing is 3 wider): the next leg stands out,
+--- so the legs differ by more than colour.
+Route.THICKNESS = { 4, 3, 2 }
+Route.CASING = 3
+
 --- The routes this toon can show: its own first ("Just me"), then the journals it is in that came with a route from
 --- the app: { { key, title, route }, ... }.
 function Route.journals()
@@ -46,7 +43,7 @@ function Route.journals()
   local own = me and box.routes and box.routes[me]
   if own and own.stops and #own.stops > 0 then list[1] = { key = Route.SOLO, title = "Just me", route = own } end
   for _, j in ipairs(box.journals or {}) do
-    if j.route and j.route.stops and #j.route.stops > 0 and hasToon(j, me) then
+    if j.route and j.route.stops and #j.route.stops > 0 and U.inJournal(j, me) then
       list[#list + 1] = { key = j.title, title = j.title, route = j.route }
     end
   end
@@ -302,7 +299,7 @@ function CrewlogRoutePinMixin:OnMouseLeave() GameTooltip:Hide() end
 -- The provider: pins for the stops drawn, the way to each on the map canvas (so it zooms with it). -----------------
 
 local lines = {}   -- { casing, core } per segment
-local dashes = {}  -- the dashes of a leg where it runs along an earlier one
+local dashes = {}  -- { casing, core } per dash of a leg where it runs along an earlier one
 local layer        -- the frame the lines are drawn in, over the map canvas
 
 -- The lines get a frame of their own above everything the map draws (its explored-area overlays and quest markers
@@ -321,7 +318,7 @@ end
 
 local function hideLines()
   for _, pair in ipairs(lines) do pair[1]:Hide(); pair[2]:Hide() end
-  for _, d in ipairs(dashes) do d:Hide() end
+  for _, pair in ipairs(dashes) do pair[1]:Hide(); pair[2]:Hide() end
 end
 
 local function clamp(v) return math.max(0, math.min(100, tonumber(v) or 0)) end
@@ -403,45 +400,43 @@ local function drawLines(map, stops, from)
   if w == 0 then return end
   local holder = lineLayer(map, canvas)
   if not holder.CreateLine then return end
-  -- A coloured line on a black casing: it stands out on the map's yellow and tan.
+  -- A coloured line on a black casing: it stands out on the map's yellow and tan. Dashes (a leg along an earlier one)
+  -- sit above the plain lines, with a casing of their own.
   local n, nd = 0, 0
+  local function pairOf(pool, i, sublevel)
+    local pair = pool[i]
+    if not pair then
+      local casing = holder:CreateLine(nil, "ARTWORK", nil, sublevel)
+      casing:SetColorTexture(0.04, 0.03, 0.02, 0.85)
+      pair = { casing, holder:CreateLine(nil, "ARTWORK", nil, sublevel + 1) }
+      pool[i] = pair
+    end
+    return pair
+  end
+  local function draw(pair, c, thick, x1, y1, x2, y2)
+    pair[1]:SetThickness(thick + Route.CASING)
+    pair[2]:SetThickness(thick)
+    pair[2]:SetColorTexture(c[1], c[2], c[3], 1)
+    for _, l in ipairs(pair) do
+      l:SetStartPoint("TOPLEFT", canvas, x1, -y1)
+      l:SetEndPoint("TOPLEFT", canvas, x2, -y2)
+      l:Show()
+    end
+  end
   local legs = Route.legs(stops, from)
   local shared = Route.shared(legs, w, h)
   for li, leg in ipairs(legs) do
     local c = Route.COLORS[leg[1]]
+    local thick = Route.THICKNESS[leg[1]] or Route.THICKNESS[#Route.THICKNESS]
     for si, seg in ipairs(leg[2]) do
       if shared[li] and shared[li][si] then
         for _, d in ipairs(Route.dashes(seg, w, h)) do
           nd = nd + 1
-          local line = dashes[nd]
-          if not line then
-            line = holder:CreateLine(nil, "ARTWORK", nil, 3)
-            line:SetThickness(3)
-            dashes[nd] = line
-          end
-          line:SetColorTexture(c[1], c[2], c[3], 1)
-          line:SetStartPoint("TOPLEFT", canvas, d[1], -d[2])
-          line:SetEndPoint("TOPLEFT", canvas, d[3], -d[4])
-          line:Show()
+          draw(pairOf(dashes, nd, 3), c, thick, d[1], d[2], d[3], d[4])
         end
       else
         n = n + 1
-        local pair = lines[n]
-        if not pair then
-          local casing = holder:CreateLine(nil, "ARTWORK", nil, 1)
-          casing:SetThickness(6)
-          casing:SetColorTexture(0.04, 0.03, 0.02, 0.85)
-          local core = holder:CreateLine(nil, "ARTWORK", nil, 2)
-          core:SetThickness(3)
-          pair = { casing, core }
-          lines[n] = pair
-        end
-        pair[2]:SetColorTexture(c[1], c[2], c[3], 1)
-        for _, l in ipairs(pair) do
-          l:SetStartPoint("TOPLEFT", canvas, seg[1] / 100 * w, -seg[2] / 100 * h)
-          l:SetEndPoint("TOPLEFT", canvas, seg[3] / 100 * w, -seg[4] / 100 * h)
-          l:Show()
-        end
+        draw(pairOf(lines, n, 1), c, thick, seg[1] / 100 * w, seg[2] / 100 * h, seg[3] / 100 * w, seg[4] / 100 * h)
       end
     end
   end

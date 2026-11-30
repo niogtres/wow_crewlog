@@ -51,7 +51,7 @@ H.fire("MERCHANT_CLOSED")
 -- 2. Turned on from the menu and /cl.
 local vendorItem
 for _, it in ipairs(ns.UI.MenuItems()) do if it.text == "At vendors" then vendorItem = it end end
-check(vendorItem and #vendorItem.children == 4, "the menu has an At vendors submenu")
+check(vendorItem and #vendorItem.children == 5, "the menu has an At vendors submenu")
 vendorItem.children[2].run()
 check(V.junkOn() and vendorItem.children[2].isOn() and last():find("Shift", 1, true), "sell grey items: on, and says how to skip it")
 SlashCmdList.CREWLOG("repair")
@@ -93,6 +93,24 @@ repairCost = 0
 H.fire("MERCHANT_SHOW")
 check(#used == 12 and last():find("2 more next time", 1, true), "never more than the Buyback tab keeps")
 H.fire("MERCHANT_CLOSED")
+
+-- 7b. Quiet (opt-in): nothing said for what went as planned, still a word when something needs you.
+local quiet = vendorItem.children[5]
+check(quiet.text == "Only tell me when something needs me" and not quiet.isOn(), "quiet in the At vendors menu, off to start")
+quiet.run()
+check(CrewlogDB.ui.quiet and quiet.isOn() and last():find("only tells you when something needs you", 1, true), "quiet on, says so")
+fill(); used = {}; money = 1000; repairCost = 100
+local said = #H.chat
+H.fire("MERCHANT_SHOW")
+check(#used == 2 and repaired == 3 and #H.chat == said, "quiet: sold and repaired without a word")
+H.fire("MERCHANT_CLOSED")
+fill(); used = {}; money = 0; repairCost = 100000
+H.fire("MERCHANT_SHOW")
+check(#H.chat == said + 1 and last():find("more than you have", 1, true), "quiet: still says when it couldn't repair")
+H.fire("MERCHANT_CLOSED")
+SlashCmdList.CREWLOG("quiet")
+check(not CrewlogDB.ui.quiet, "/cl quiet turns it off")
+repairCost = 0
 
 -- 8. Off again.
 SlashCmdList.CREWLOG("junk")

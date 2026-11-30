@@ -5,8 +5,7 @@ local _, ns = ...
 local Way = {}
 ns.Way = Way
 
-local GOLD = "|cffE3A21A"
-local function say(msg) DEFAULT_CHAT_FRAME:AddMessage(GOLD .. "[Crewlog]|r " .. msg) end
+local say = ns.U.say
 
 local function key(name) return (name or ""):lower():gsub("[^%w]", "") end
 

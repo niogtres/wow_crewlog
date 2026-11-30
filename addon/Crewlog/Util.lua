@@ -3,6 +3,65 @@ local _, ns = ...
 local U = {}
 ns.U = U
 
+-- The addon's colours.
+U.C = {
+  GOLD = "|cffE3A21A",
+  MUTED = "|cff8FA39C",
+  TEAL = "|cff6DCFC4",
+  WHITE = "|cffFFFFFF",
+  SOON = "|cffF2C25B",
+}
+
+--- One line in chat.
+function U.say(msg) DEFAULT_CHAT_FRAME:AddMessage(U.C.GOLD .. "[Crewlog]|r " .. msg) end
+
+--- What the Crewlog app wrote for this account (nil before the first sync).
+function U.inbox() return rawget(_G, "Crewlog_Inbox") end
+
+--- Whether a journal from the Inbox has this toon in it.
+function U.inJournal(j, guid)
+  for _, t in ipairs((j and j.toons) or {}) do if t.guid == guid then return true end end
+  return false
+end
+
+function U.onOff(x) return x and "on" or "off" end
+
+--- "just now", "5 min ago", "2 h ago", "3 days ago"; "never" for nil or 0.
+function U.ago(t)
+  if not t or t == 0 then return "never" end
+  local d = U.now() - t
+  if d < 90 then return "just now" end
+  if d < 3600 then return math.floor(d / 60) .. " min ago" end
+  if d < 86400 then return math.floor(d / 3600) .. " h ago" end
+  return math.floor(d / 86400) .. " days ago"
+end
+
+--- How old the crew data from the app is, as one line.
+function U.inboxAge(t)
+  if not t or t == 0 then return "No crew data from the Crewlog app yet: is it running?" end
+  return "Crew data from the app: " .. U.ago(t)
+end
+
+U.SYNC_HINT = "Shift-click the compass (or pick Sync now in its menu) to sync"
+
+--- A quest's progress, one wording everywhere. Live party quests carry their objectives (o = { {h, n}, ... }); journal
+--- quests from the app carry done/total, which count objectives. One objective: "3/8"; several: "2/3 objectives".
+function U.progressText(q)
+  if q.ready then return U.C.GOLD .. "ready to turn in|r" end
+  if type(q.o) == "table" then
+    if #q.o == 1 then return string.format("%d/%d", q.o[1].h or 0, q.o[1].n or 0) end
+    if #q.o > 1 then
+      local done = 0
+      for _, o in ipairs(q.o) do if (o.h or 0) >= (o.n or 0) then done = done + 1 end end
+      return string.format("%d/%d objectives", done, #q.o)
+    end
+    return "on it"
+  end
+  local total = tonumber(q.total) or 0
+  if total > 0 then return string.format("%d/%d objective%s", tonumber(q.done) or 0, total, total == 1 and "" or "s") end
+  return "on it"
+end
+
 function U.now()
   return (GetServerTime and GetServerTime()) or time()
 end

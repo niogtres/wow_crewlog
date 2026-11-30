@@ -31,6 +31,7 @@ Live.MAX_TURNINS = 25     -- turn-ins per snapshot (this session's)
 Live.MAX_OBJECTIVES = 20
 Live.RELAY_KEEP = 12 * 3600  -- seconds a stored snapshot for relaying is kept
 Live.MAX_RELAY = 40       -- snapshots kept for relaying
+Live.FRESH = 2 * Live.HEARTBEAT   -- seconds: a peer heard from within this is live (two heartbeats)
 Live.peers = {}      -- [guid] = { name, level, classId, quests = { [id] = { title, ready, o = { {h, n}, ... } } }, at }
 Live.listeners = {}  -- functions() called when peer data or the roster changed
 
@@ -143,7 +144,7 @@ end
 
 -- Our relay key, from the Inbox (present only while our owner allows relaying).
 function Live.key()
-  local inbox = rawget(_G, "Crewlog_Inbox")
+  local inbox = U.inbox()
   local keys = type(inbox) == "table" and type(inbox.relayKeys) == "table" and inbox.relayKeys
   local k = keys and myGuid and keys[myGuid]
   return type(k) == "string" and Sign.unhex(k) and k or nil
@@ -183,6 +184,8 @@ function Live.relayOn() return db and db.ui and db.ui.relay == true end
 function Live.setRelay(on)
   db.ui.relay = on or nil
   if not on then db.relay = nil end
+  U.say(on and "party upload on: your syncs also carry the progress of journal crewmates in your group who allow it on the website."
+    or "party upload off: your syncs carry only your own toons.")
 end
 
 -- Keep a peer's signed snapshot for our app to upload (newest per toon, a bounded number, none too old).
@@ -387,6 +390,17 @@ function Live.onQuestLog()
   if sig ~= mySig then Live.schedule(false) end
 end
 
+--- Whether a peer's last snapshot is recent enough to count as live.
+function Live.fresh(peer)
+  return peer ~= nil and peer.at ~= nil and U.now() - peer.at < Live.FRESH
+end
+
+--- nil while a peer is live, else "last seen 5 min ago".
+function Live.seen(peer)
+  if Live.fresh(peer) then return nil end
+  return "last seen " .. U.ago(peer and peer.at)
+end
+
 -- Peers as a sorted list for display.
 function Live.list()
   local out = {}
@@ -467,7 +481,10 @@ end
 -- Markers need friendly nameplates. Turning markers on switches them on (out of combat only) and remembers that,
 -- so turning markers off puts the setting back the way it was.
 function Live.setMarkers(on)
-  if InCombatLockdown and InCombatLockdown() then return false, "not in combat" end
+  if InCombatLockdown and InCombatLockdown() then
+    U.say("can't change markers in combat: try again after the fight.")
+    return false
+  end
   db.ui.markers = on or nil
   if on and GetCVar and GetCVar("nameplateShowFriends") ~= "1" then
     SetCVar("nameplateShowFriends", "1")
@@ -477,6 +494,8 @@ function Live.setMarkers(on)
     db.ui.markersCVar = nil
   end
   Live.refreshMarkers()
+  U.say(on and "markers on: party members running Crewlog get a compass over their head (friendly nameplates are on)."
+    or "markers off.")
   return true
 end
 
@@ -484,6 +503,8 @@ function Live.setColors(on)
   db.ui.colors = on or nil
   Live.refreshMarkers()
   notify()
+  U.say(on and "member colours on: each party member gets their own colour (the same for everyone running Crewlog)."
+    or "member colours off: class colours.")
 end
 
 -- Wiring -------------------------------------------------------------------------------------

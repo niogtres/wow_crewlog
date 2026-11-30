@@ -4,13 +4,12 @@
 -- yours to click. A low-level quest is taken only when your crew has it too. Only a window you opened yourself, and
 -- one thing per quest per conversation; Shift held as you talk leaves that conversation to you.
 local _, ns = ...
+local U = ns.U
 local Givers = {}
 ns.Givers = Givers
 
-local GOLD = "|cffE3A21A"
-local MUTED = "|cff8FA39C"
-local function say(msg) DEFAULT_CHAT_FRAME:AddMessage(GOLD .. "[Crewlog]|r " .. msg) end
-local function inbox() return rawget(_G, "Crewlog_Inbox") end
+local GOLD = U.C.GOLD
+local say, inbox = U.say, U.inbox
 
 local QUEST_ITEM_CLASS = 12   -- Enum.ItemClass.Questitem
 -- Quest tags you'd want to decide on yourself (Enum.QuestTag: group, PvP, raid, dungeon, heroic, raid 10/25).
@@ -22,6 +21,9 @@ local talk = {}      -- this conversation: byHand (Shift), done[kind .. id]
 local waiting = {}   -- what we clicked and wait for the game to confirm: accept, turnin = { id, title }
 
 local function call(fn, ...) if type(fn) == "function" then return fn(...) end end
+
+-- What went as planned ("accepted X"): said unless the player asked for quiet (db.ui.quiet).
+local function routine(msg) if not (db and db.ui.quiet) then say(msg) end end
 
 function Givers.acceptOn() return db ~= nil and db.ui.autoAccept == true end
 function Givers.turnInOn() return db ~= nil and db.ui.autoTurnIn == true end
@@ -57,24 +59,25 @@ local function name(t) return GOLD .. t .. "|r" end
 
 -- Crew ----------------------------------------------------------------------------------------------------------------
 
---- Crewmates on this quest who aren't done with it yet: { "Brogg 3/8", … }. Live party first (fresh to the second),
---- then journal mates of the toon you play (as of their last sync).
+--- Crewmates on this quest who aren't done with it yet: { "Brogg 3/8", … }. Live party first (fresh to the second;
+--- one that has gone quiet says how old its news is), then journal mates of the toon you play (as of their last sync).
 function Givers.notDone(questId, guid)
   local out, seen = {}, { [guid or ""] = true }
-  for _, e in ipairs(ns.Live and ns.Live.list() or {}) do
+  local Live = ns.Live
+  for _, e in ipairs(Live and Live.list() or {}) do
     seen[e.guid] = true
     local q = e.peer.quests and e.peer.quests[questId]
     if q and not q.ready then
-      local o = q.o or {}
-      local have = #o == 1 and string.format(" %d/%d", o[1].h, o[1].n) or ""
-      out[#out + 1] = (e.peer.name or "?") .. have
+      local stale = not Live.fresh(e.peer)
+      out[#out + 1] = (e.peer.name or "?") .. " " .. U.progressText(q) .. (stale and (" (as of " .. U.ago(e.peer.at) .. ")") or "")
     end
   end
   for _, t in ipairs(ns.Crew.mates(inbox(), guid)) do
     if not seen[t.guid] then
       for _, q in ipairs(t.quests or {}) do
         if q.id == questId and not q.ready then
-          out[#out + 1] = (t.name or "?") .. ((q.total or 0) > 0 and string.format(" %d/%d", q.done or 0, q.total) or "")
+          local age = (t.updated or 0) > 0 and (" (as of their last sync, " .. U.ago(t.updated) .. ")") or " (as of their last sync)"
+          out[#out + 1] = (t.name or "?") .. " " .. U.progressText(q) .. age
         end
       end
     end
@@ -155,8 +158,7 @@ end
 local function crewWaits(id)
   local who = Givers.notDone(id, myGuid)
   if #who == 0 then return false end
-  say(name(title()) .. " waits for your crew: " .. table.concat(who, ", ") .. " " .. MUTED
-    .. (#who == 1 and "isn't" or "aren't") .. " done yet|r. Click Complete yourself to go ahead.")
+  say(name(title()) .. " waits for your crew: " .. table.concat(who, ", ") .. ". Click Complete yourself to go ahead.")
   return true
 end
 
@@ -221,11 +223,11 @@ local handlers = {
   QUEST_GREETING = greeting,
   QUEST_ACCEPTED = function(id)
     local w = waiting.accept
-    if w and w.id == id then waiting.accept = nil; say("accepted " .. name(w.title) .. ".") end
+    if w and w.id == id then waiting.accept = nil; routine("accepted " .. name(w.title) .. ".") end
   end,
   QUEST_TURNED_IN = function(id)
     local w = waiting.turnin
-    if w and w.id == id then waiting.turnin = nil; say("turned in " .. name(w.title) .. ".") end
+    if w and w.id == id then waiting.turnin = nil; routine("turned in " .. name(w.title) .. ".") end
   end,
   QUEST_FINISHED = function() talk = {} end,
   GOSSIP_CLOSED = function(continuing) if not continuing then talk = {} end end,

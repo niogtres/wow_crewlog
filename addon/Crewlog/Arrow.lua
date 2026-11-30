@@ -1,21 +1,24 @@
 -- The arrow to the route's next stop (Route.lua): a small frame on screen that turns toward the stop as you move and
 -- turn, with its number, place, how far along the route and distance. Reaching the stop moves it on to the next; the < and > on that line step back
--- and forth through the stops. Drag to move it. Shown while a route is picked and "Arrow to the next stop" is on (compass menu).
+-- and forth through the stops. Drag the arrow to move it. Shown while a route is picked and "Arrow to the next stop" is on
+-- (compass menu). Reaching a stop moves the route on with the arrow off too.
 local ADDON, ns = ...
+local U = ns.U
 local Arrow = {}
 ns.Arrow = Arrow
 
-local GOLD = "|cffE3A21A"
-local MUTED = "|cff8FA39C"
+local GOLD, MUTED, WHITE = U.C.GOLD, U.C.MUTED, U.C.WHITE
 Arrow.REACHED_YARDS = 30       -- this close counts as there
 Arrow.REACHED_MAP = 0.8        -- ... in zone coordinates (0-100), when the game can't tell yards
 local EVERY = 0.1              -- seconds between updates
+Arrow.FOLLOW_EVERY = 0.5       -- seconds between checks for a reached stop while the arrow isn't shown
 local db, frame, showTip
 
 function Arrow.on() return db ~= nil and db.ui.arrow ~= false end
 
 function Arrow.setOn(on)
   if on then db.ui.arrow = nil else db.ui.arrow = false end
+  U.say(on and "arrow to the next stop on." or "arrow to the next stop off: the route still moves on as you reach its stops.")
   Arrow.update()
 end
 
@@ -60,6 +63,23 @@ function Arrow.positions(route, stop)
   end
 end
 
+local function isReached(dist, mapDist)
+  return (dist and dist <= Arrow.REACHED_YARDS) or (not dist and mapDist <= Arrow.REACHED_MAP)
+end
+
+--- Moves the route on when its next stop is reached, whether the arrow is shown or not. True when it moved on.
+function Arrow.follow()
+  local Route = ns.Route
+  local route, stop = Route.current(), Route.target()
+  if not (route and stop) then return false end
+  local map, px, py, tx, ty = Arrow.positions(route, stop)
+  if not map then return false end
+  local dist, _, mapDist = Arrow.heading(map, px, py, tx, ty)
+  if not isReached(dist, mapDist) then return false end
+  Route.reached()
+  return true
+end
+
 local function yards(d)
   if d >= 1000 then return string.format("%.1fk yd", d / 1000) end
   return string.format("%d yd", math.floor(d + 0.5))
@@ -77,15 +97,17 @@ function Arrow.tick()
   frame.title:SetText(GOLD .. stop.n .. ".|r " .. (stop.place or ""))
   if frame.back then frame.back:SetAlpha(at > 1 and 1 or 0.35) end
   if frame.tipStop ~= stop and GameTooltip.IsOwned and GameTooltip:IsOwned(frame) then showTip(frame) end   -- follows the arrow on
-  local step = MUTED .. (Route.stepText() or "") .. " · |r"
+  local step = WHITE .. (Route.stepText() or "") .. " · |r"
   local map, px, py, tx, ty = Arrow.positions(route, stop)
   if not map then
     frame.arrow:Hide()
-    frame.dist:SetText(step .. MUTED .. "in " .. (route.zone or "another zone") .. "|r")
+    frame.arrowGrip:Hide()
+    frame.dist:SetText(step .. "in " .. (route.zone or "another zone"))
+    frame.fit()
     return "off"
   end
   local dist, angle, mapDist = Arrow.heading(map, px, py, tx, ty)
-  if (dist and dist <= Arrow.REACHED_YARDS) or (not dist and mapDist <= Arrow.REACHED_MAP) then
+  if isReached(dist, mapDist) then
     Route.reached()
     return "here"
   end
@@ -94,10 +116,13 @@ function Arrow.tick()
     frame.arrow:SetVertexColor(c[1], c[2], c[3])
     frame.arrow:SetRotation(angle - facing)
     frame.arrow:Show()
+    frame.arrowGrip:Show()
   else
     frame.arrow:Hide()   -- the game hides your facing (instances)
+    frame.arrowGrip:Hide()
   end
   frame.dist:SetText(step .. (dist and yards(dist) or string.format("%.0f%% of the map", mapDist)))
+  frame.fit()
   return "far"
 end
 
@@ -171,14 +196,27 @@ showTip = function(self)
   GameTooltip:Show()
 end
 
+-- Only the arrow, its title and the < > take the mouse: clicks and camera drags on the empty space around them reach
+-- the world.
+local function grip(region)
+  local g = CreateFrame("Frame", nil, frame)
+  g:SetAllPoints(region)
+  g:EnableMouse(true)
+  g:RegisterForDrag("LeftButton")
+  g:SetScript("OnDragStart", function() frame:StartMoving() end)
+  g:SetScript("OnDragStop", function() frame:StopMovingOrSizing(); savePosition() end)
+  g:SetScript("OnEnter", function() showTip(frame) end)
+  g:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  return g
+end
+
 local function build()
   frame = CreateFrame("Frame", "CrewlogArrowFrame", UIParent)
   frame:SetSize(120, 84)
   frame:SetFrameStrata("MEDIUM")
   frame:SetMovable(true)
   frame:SetClampedToScreen(true)
-  frame:EnableMouse(true)
-  frame:RegisterForDrag("LeftButton")
+  frame:EnableMouse(false)
   local pos = db.ui.arrowPos
   if type(pos) == "table" and pos[1] then
     frame:SetPoint(pos[1], UIParent, pos[2] or pos[1], tonumber(pos[3]) or 0, tonumber(pos[4]) or 0)
@@ -193,12 +231,19 @@ local function build()
   frame.title:SetPoint("TOP", frame.arrow, "BOTTOM", 0, 0)
   frame.dist = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   frame.dist:SetPoint("TOP", frame.title, "BOTTOM", 0, -6)
+  -- A faint dark band behind the two lines of text, so they read over bright ground and snow.
+  frame.shade = frame:CreateTexture(nil, "BACKGROUND")
+  frame.shade:SetColorTexture(0, 0, 0, 0.45)
+  frame.shade:SetPoint("TOP", frame.title, "TOP", 0, 3)
+  frame.shade:SetPoint("BOTTOM", frame.dist, "BOTTOM", 0, -3)
+  frame.fit = function()
+    local w = math.max(tonumber(frame.title:GetStringWidth()) or 0, tonumber(frame.dist:GetStringWidth()) or 0)
+    frame.shade:SetWidth(w + 12)
+  end
   frame.back = stepButton("<", "RIGHT", -12, function() ns.Route.back() end, "Back to the stop before")
   frame.forward = stepButton(">", "LEFT", 12, function() ns.Route.reached() end, "On to the next stop")
-  frame:SetScript("OnDragStart", function(self) self:StartMoving() end)
-  frame:SetScript("OnDragStop", function(self) self:StopMovingOrSizing(); savePosition() end)
-  frame:SetScript("OnEnter", showTip)
-  frame:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  frame.arrowGrip = grip(frame.arrow)
+  grip(frame.title)
   local wait = 0
   frame:SetScript("OnUpdate", function(_, elapsed)
     wait = wait - (elapsed or 0)
@@ -226,4 +271,13 @@ end
 function Arrow.Start(database)
   db = database
   Arrow.update()
+  -- With the arrow off (or hidden), still move the route on as its stops are reached.
+  local watcher, wait = CreateFrame("Frame"), 0
+  watcher:SetScript("OnUpdate", function(_, elapsed)
+    wait = wait - (elapsed or 0)
+    if wait > 0 then return end
+    wait = Arrow.FOLLOW_EVERY
+    if frame and frame:IsShown() then return end   -- the arrow's own updates do it
+    Arrow.follow()
+  end)
 end

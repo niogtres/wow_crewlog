@@ -2,16 +2,12 @@
 -- checked against your log right now (things you've accepted or finished since show as done), plus the quests your
 -- journals could pick up together.
 local _, ns = ...
+local U = ns.U
 local Next = {}
 ns.Next = Next
 
-local GOLD = "|cffE3A21A"
-local MUTED = "|cff8FA39C"
-local TEAL = "|cff6DCFC4"
-local WHITE = "|cffFFFFFF"
-local SOON = "|cffF2C25B"
-
-local function inbox() return rawget(_G, "Crewlog_Inbox") end
+local GOLD, MUTED, TEAL, WHITE, SOON = U.C.GOLD, U.C.MUTED, U.C.TEAL, U.C.WHITE, U.C.SOON
+local inbox = U.inbox
 
 local function inLog(id)
   return C_QuestLog and C_QuestLog.GetLogIndexForQuestID and C_QuestLog.GetLogIndexForQuestID(id) ~= nil
@@ -80,7 +76,7 @@ function Next.lines(data, myGuid, uiMap)
   Next.stepLines(out, data, myGuid)
   local n, here = Next.pick(data, myGuid, uiMap)
   if not n then
-    out[#out + 1] = MUTED .. "No suggestions for this toon yet. Click the compass to sync, then open this again."
+    out[#out + 1] = MUTED .. "No suggestions for this toon yet. " .. U.SYNC_HINT .. ", then open this again."
   else
     out[#out + 1] = GOLD .. "Next up in " .. (n.zone or "this zone") .. "|r" .. (here and "" or (MUTED .. "  (where your quests are)|r"))
     for _, q in ipairs(n.quests or {}) do

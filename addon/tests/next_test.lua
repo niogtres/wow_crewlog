@@ -94,6 +94,25 @@ ns.Live.peers["Player-1-CARL"] = nil
 check(#ns.Tooltips.lines(789, "Player-1-OTHER") == 0, "a toon in none of the journals sees no journal crew")
 ns.Live.peers["Player-1-CARL"] = { name = "Carl", classId = 1, at = st.time, quests = { [789] = { title = "Sting of the Scorpid", o = { { h = 7, n = 10 } } } } }
 
+-- A party member who has gone quiet: how long ago instead of "(live)".
+ns.Live.peers["Player-1-CARL"].at = st.time - 300
+tip = ns.Tooltips.lines(789, me)
+check(tip[1]:find("last seen 5 min ago", 1, true) and not tip[1]:find("(live)", 1, true), "gone quiet: last seen, not live: " .. tip[1])
+ns.Live.peers["Player-1-CARL"].at = st.time - 60
+check(ns.Tooltips.lines(789, me)[1]:find("(live)", 1, true), "within two heartbeats: still live")
+ns.Live.peers["Player-1-CARL"].at = st.time
+-- Journal progress says how old it is.
+Crewlog_Inbox.journals[1].toons[1].updated = st.time - 7200
+tip = ns.Tooltips.lines(789, me)
+check(tip[2]:find("Brogg 1/3 objectives", 1, true) and tip[2]:find("2 h ago", 1, true), "journal progress with the age of the sync: " .. tip[2])
+Crewlog_Inbox.journals[1].toons[1].updated = nil
+-- One wording for progress everywhere.
+local P = ns.U.progressText
+check(P({ o = { { h = 3, n = 8 } } }) == "3/8" and P({ o = { { h = 8, n = 8 }, { h = 1, n = 2 }, { h = 0, n = 1 } } }) == "1/3 objectives"
+  and P({ done = 2, total = 3 }) == "2/3 objectives" and P({ done = 0, total = 1 }) == "0/1 objective"
+  and P({ ready = true, o = {} }):find("ready to turn in", 1, true) and P({ done = 3, total = 3, ready = true }):find("ready to turn in", 1, true)
+  and P({ o = {} }) == "on it", "progress text: one objective, several, ready")
+
 -- 3. The hook adds them to quest-link tooltips.
 GameTooltip.lines = {}
 GameTooltip:SetHyperlink("quest:789:3")
@@ -119,11 +138,23 @@ local names = {}
 for _, it in ipairs(items) do names[#names + 1] = it.text end
 check(table.concat(names, ",") == "Sync now,Crew,Next up,Route on map,Party,Upload my party's progress,At vendors,At quest givers,Hide minimap button", "menu items: " .. table.concat(names, ","))
 local kind, frame = ns.UI.Menu(UIParent)                       -- no MenuUtil in the harness: our own menu
-check(kind == "own" and frame and #frame.buttons == 12, "fallback menu with twelve entries (route choices inline)")
+-- A row of the fallback menu by its label (headings and notes have no item to run).
+local function row(f, text, any)
+  for i = 1, f.count do
+    local b = f.buttons[i]
+    if b.label.text:find(text, 1, true) and (any or b.scripts.OnClick) then return b end
+  end
+end
+check(kind == "own" and frame and row(frame, "Route on map", true) and not row(frame, "Route on map")
+  and row(frame, "With party members running Crewlog", true) and row(frame, "Hold Shift as you talk", true),
+  "fallback menu keeps each submenu's name and titles as headings")
 check(#ns.Route.journals() == 1 and ns.Route.journals()[1].title == "Tuesday crew", "only journals this toon is in offer a route")
-check(frame.buttons[4].label.text:find("Route on map: Tuesday crew", 1, true) and frame.buttons[4].label.text:find("2 stops in Durotar", 1, true),
+check(row(frame, "Tuesday crew") and row(frame, "Tuesday crew").label.text:find("2 stops in Durotar", 1, true),
   "fallback menu offers the journal's route")
-frame.buttons[4].scripts.OnClick()                               -- Route on map: Tuesday crew
+GameTooltip.lines = {}
+row(frame, "Sync now").scripts.OnEnter(row(frame, "Sync now"))
+check(table.concat(GameTooltip.lines, "\n"):find("Reloads your UI", 1, true), "fallback menu: a hint shows on hover")
+row(frame, "Tuesday crew").scripts.OnClick()
 check(db.ui.route == "Tuesday crew" and ns.Route.current() and #ns.Route.current().stops == 2, "picking a journal shows its route")
 check(H.chat[#H.chat]:find("2 stop(s) in Durotar", 1, true), "says where the route is")
 local clear = ns.UI.RouteItem().children
@@ -131,26 +162,47 @@ check(clear[#clear].text == "Clear route", "Clear route offered once a route is 
 clear[#clear].run()
 check(db.ui.route == nil and ns.Route.current() == nil, "Clear route takes it off the map")
 frame = select(2, ns.UI.Menu(UIParent))
-frame.buttons[5].scripts.OnClick()                               -- Member colours
-check(db.ui.colors == true, "menu toggles member colours")
-frame.buttons[1].scripts.OnClick()                               -- Sync now
+row(frame, "Member colours").scripts.OnClick()
+check(db.ui.colors == true and H.chat[#H.chat]:find("member colours on", 1, true), "menu toggles member colours and says so")
+local said = #H.chat
+SlashCmdList.CREWLOG("colors")
+check(not db.ui.colors and #H.chat == said + 1 and H.chat[#H.chat]:find("member colours off", 1, true), "/cl colors says it once, the same way")
+SlashCmdList.CREWLOG("colors")
+frame = select(2, ns.UI.Menu(UIParent))
+row(frame, "Sync now").scripts.OnClick()
 check(H.reloads == 1, "menu Sync now reloads straight away")
-local built = {}
+local built, tips = {}, {}
+-- An element description as the game's menu returns it: hints go in as tooltips.
+local function element(text)
+  return { SetTooltip = function(_, fn)
+    local lines = {}
+    GameTooltip_SetTitle = function(_, t) lines[#lines + 1] = t end
+    GameTooltip_AddNormalLine = function(_, t) lines[#lines + 1] = t end
+    fn({}, nil)
+    GameTooltip_SetTitle, GameTooltip_AddNormalLine = nil, nil
+    tips[text] = table.concat(lines, " | ")
+  end }
+end
 MenuUtil = { CreateContextMenu = function(_, gen)
   gen(nil, { CreateTitle = function(_, t) built[#built + 1] = "title:" .. t end,
              CreateButton = function(_, t) built[#built + 1] = "button:" .. t
-               return { CreateRadio = function(_, r, isOn) built[#built + 1] = "radio:" .. r .. ":" .. tostring(isOn()) end,
-                        CreateTitle = function(_, t) built[#built + 1] = "subtitle:" .. t end,
-                        CreateDivider = function() built[#built + 1] = "divider" end,
-                        CreateCheckbox = function(_, t, isOn) built[#built + 1] = "subcheck:" .. t .. ":" .. tostring(isOn()) end,
-                        CreateButton = function(_, b) built[#built + 1] = "sub:" .. b end } end,
-             CreateCheckbox = function(_, t, isOn) built[#built + 1] = "check:" .. t .. ":" .. tostring(isOn()) end })
+               local sub = element(t)
+               sub.CreateRadio = function(_, r, isOn) built[#built + 1] = "radio:" .. r .. ":" .. tostring(isOn()) end
+               sub.CreateTitle = function(_, t2) built[#built + 1] = "subtitle:" .. t2 end
+               sub.CreateDivider = function() built[#built + 1] = "divider" end
+               sub.CreateCheckbox = function(_, t2, isOn) built[#built + 1] = "subcheck:" .. t2 .. ":" .. tostring(isOn()) return element(t2) end
+               sub.CreateButton = function(_, b) built[#built + 1] = "sub:" .. b return element(b) end
+               return sub end,
+             CreateCheckbox = function(_, t, isOn) built[#built + 1] = "check:" .. t .. ":" .. tostring(isOn()) return element(t) end })
 end }
 check(ns.UI.Menu(UIParent) == "native", "the game's own menu when it exists")
 check(built[1] == "title:Crewlog" and built[5] == "button:Route on map" and built[6] == "subtitle:Show"
   and built[7]:find("^radio:Tuesday crew .*2 stops in Durotar.*:false$")
   and built[8] == "button:Party" and built[10] == "subcheck:Member colours:true" and built[11] == "subcheck:Markers over party:false"
   and built[12] == "check:Upload my party's progress:false", "native menu: title, buttons, route and party submenus, checkboxes with state: " .. table.concat(built, ","))
+check(tips["Sync now"] and tips["Sync now"]:find("Reloads your UI", 1, true), "native menu: Sync now says it reloads the UI")
+check(tips["Markers over party"] and tips["Markers over party"]:find("friendly nameplates", 1, true), "native menu: markers say they turn on friendly nameplates")
+check(tips["Upload my party's progress"] and tips["Only tell me when something needs me"] and tips["Party"], "native menu: checkboxes and submenus carry their hints")
 MenuUtil = nil
 
 -- The toon's own route ("Just me", the toon page's map) comes first; another toon's own route isn't offered.
@@ -171,8 +223,16 @@ item.run()
 check(db.ui.route == ns.Route.SOLO and #ns.Route.current().stops == 3, "Just me shows the toon's own route")
 check(H.chat[#H.chat]:find("Your own route is on your map: 3 stop(s) in Durotar", 1, true), "says it's your own route")
 check(ns.UI.RouteItem().children[2].isOn(), "Just me ticked while shown")
+ns.Route.reached()
 ns.UI.RouteItem().children[2].run()
-check(db.ui.route == nil and ns.Route.current() == nil, "picking it again clears it")
+check(db.ui.route == ns.Route.SOLO and select(2, ns.Route.target()) == 2, "picking the route shown again keeps it, and where you are on it")
+local function routeOptions() for _, c in ipairs(ns.UI.RouteItem().children) do if c.title == "Options" then return true end end return false end
+check(routeOptions(), "options while a route is shown")
+local soloRoutes = Crewlog_Inbox.routes
+Crewlog_Inbox.routes = nil
+check(db.ui.route == ns.Route.SOLO and ns.Route.current() == nil and not routeOptions(), "no options while the picked route has none to show")
+Crewlog_Inbox.routes = soloRoutes
+ns.Route.clear()
 Crewlog_Inbox.routes = nil
 check(#ns.Route.journals() == 1, "no own route without one from the app")
 
@@ -240,8 +300,18 @@ ns.Route.back(); ns.Route.back()
 check(window() == "3:1 4:2 5:3" and select(2, ns.Route.target()) == 3, "\"<\" steps back, the stops drawn with it")
 ns.Route.back(); ns.Route.back(); ns.Route.back()
 check(select(2, ns.Route.target()) == 1, "not before the first stop")
+-- With the arrow off, reaching a stop still moves the route on.
+routeMenu("Arrow to the next stop").run()
+check(not ns.Arrow.on() and H.chat[#H.chat]:find("arrow to the next stop off", 1, true), "the arrow turned off says so")
+st.pos = { 0.70, 0.70 }
+check(ns.Arrow.follow() == false and select(2, ns.Route.target()) == 1, "arrow off, far away: stays on 1")
+st.pos = { 0.102, 0.101 }
+check(ns.Arrow.follow() == true and select(2, ns.Route.target()) == 2, "arrow off, at stop 1: the route moves on to 2")
+st.pos = nil
+routeMenu("Arrow to the next stop").run()
+ns.Route.back()
 
-ns.UI.RouteItem().children[2].run()   -- clear
+ns.Route.clear()
 ns.UI.RouteItem().children[2].run()   -- and pick it again: from the start
 check(window() == "1:1 2:2 3:3", "a route picked again starts over")
 ns.Route.reached(); ns.Route.reached(); ns.Route.reached(); ns.Route.reached(); ns.Route.reached()

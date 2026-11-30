@@ -5,21 +5,8 @@ local U = ns.U
 local Crew = {}
 ns.Crew = Crew
 
-local GOLD = "|cffE3A21A"
-local MUTED = "|cff8FA39C"
-local TEAL = "|cff6DCFC4"
-local WHITE = "|cffFFFFFF"
-
-local function inbox() return rawget(_G, "Crewlog_Inbox") end
-
-local function ago(t)
-  if not t or t == 0 then return "never" end
-  local d = U.now() - t
-  if d < 90 then return "just now" end
-  if d < 3600 then return math.floor(d / 60) .. " min ago" end
-  if d < 86400 then return math.floor(d / 3600) .. " h ago" end
-  return math.floor(d / 86400) .. " days ago"
-end
+local GOLD, MUTED, TEAL, WHITE = U.C.GOLD, U.C.MUTED, U.C.TEAL, U.C.WHITE
+local inbox, ago = U.inbox, U.ago
 
 -- Quest ids in the current character's log.
 function Crew.myQuests()
@@ -34,15 +21,10 @@ end
 
 -- Crewmates: the other toons in the journals the toon you're playing is in, deduplicated. Journals of your other
 -- toons don't count: their crews aren't this toon's.
-local function inJournal(j, guid)
-  for _, t in ipairs(j.toons or {}) do if t.guid == guid then return true end end
-  return false
-end
-
 function Crew.mates(data, myGuid)
   local seen, list = {}, {}
   for _, j in ipairs((data and data.journals) or {}) do
-    for _, t in ipairs(inJournal(j, myGuid) and j.toons or {}) do
+    for _, t in ipairs(U.inJournal(j, myGuid) and j.toons or {}) do
       if t.guid ~= myGuid and not seen[t.guid] then
         seen[t.guid] = true
         list[#list + 1] = t
@@ -63,20 +45,6 @@ function Crew.onQuest(data, myGuid, questId)
   return who
 end
 
-local function progress(q)
-  if q.ready then return GOLD .. "ready|r" end
-  if (q.total or 0) > 0 then return string.format("%d/%d", q.done or 0, q.total) end
-  return ""
-end
-
-local function liveProgress(q)
-  if q.ready then return GOLD .. "ready|r" end
-  if #q.o == 1 then return string.format("%d/%d", q.o[1].h, q.o[1].n) end
-  local done = 0
-  for _, o in ipairs(q.o) do if o.h >= o.n then done = done + 1 end end
-  return #q.o > 0 and string.format("%d/%d done", done, #q.o) or ""
-end
-
 -- Party members running Crewlog, live. live = Live.list() entries { guid, peer }.
 local function liveLines(out, live, myQuests)
   out[#out + 1] = GOLD .. "Live in your party|r"
@@ -90,12 +58,13 @@ local function liveLines(out, live, myQuests)
       if sa ~= sb then return sa < sb end
       return a < b
     end)
-    out[#out + 1] = string.format("  %s %s(lvl %s · %d quest%s · just now)|r", name, MUTED, tostring(p.level or "?"), #ids, #ids == 1 and "" or "s")
+    out[#out + 1] = string.format("  %s %s(lvl %s · %d quest%s · %s)|r", name, MUTED, tostring(p.level or "?"), #ids, #ids == 1 and "" or "s",
+      ns.Live.seen(p) or "just now")
     if #ids == 0 then out[#out + 1] = MUTED .. "      nothing in the quest log" end
     for _, id in ipairs(ids) do
       local q = p.quests[id]
       local shared = myQuests and myQuests[id]
-      out[#out + 1] = string.format("      %s%s|r  %s%s", shared and GOLD or "", q.title or ("Quest " .. id), liveProgress(q),
+      out[#out + 1] = string.format("      %s%s|r  %s%s", shared and GOLD or "", q.title or ("Quest " .. id), U.progressText(q),
         shared and (TEAL .. "  · you too|r") or "")
     end
   end
@@ -114,7 +83,7 @@ function Crew.lines(data, myGuid, myQuests, live)
   if #journals == 0 then
     if #live > 0 then return out end
     out[#out + 1] = MUTED .. "You're not in a journal yet, or the Crewlog app hasn't synced since you joined."
-    out[#out + 1] = MUTED .. "Create or join one on the Crewlog website, then click the compass to sync."
+    out[#out + 1] = MUTED .. "Create or join one on the Crewlog website. " .. U.SYNC_HINT .. "."
     return out
   end
   for _, j in ipairs(journals) do
@@ -133,7 +102,7 @@ function Crew.lines(data, myGuid, myQuests, live)
         if #quests == 0 then out[#out + 1] = MUTED .. "      nothing in the quest log" end
         for _, q in ipairs(quests) do
           local shared = myQuests and myQuests[q.id]
-          out[#out + 1] = string.format("      %s%s|r  %s%s", shared and GOLD or "", q.title or ("Quest " .. q.id), progress(q),
+          out[#out + 1] = string.format("      %s%s|r  %s%s", shared and GOLD or "", q.title or ("Quest " .. q.id), U.progressText(q),
             shared and (TEAL .. "  · you too|r") or "")
         end
       end
@@ -153,7 +122,9 @@ function Crew.tooltip(tt, myGuid)
     for _, e in ipairs(live) do
       local n = 0
       for _ in pairs(e.peer.quests) do n = n + 1 end
-      tt:AddLine(string.format("  %s%s|r · %d quest(s)", ns.Live.hex(e.guid), e.peer.name or "?", n), 1, 1, 1)
+      local seen = ns.Live.seen(e.peer)
+      tt:AddLine(string.format("  %s%s|r · %d quest(s)%s", ns.Live.hex(e.guid), e.peer.name or "?", n,
+        seen and (" " .. MUTED .. "· " .. seen .. "|r") or ""), 1, 1, 1)
     end
   end
   local data = inbox()
@@ -165,12 +136,12 @@ function Crew.tooltip(tt, myGuid)
   local mates = Crew.mates(data, myGuid)
   if #mates == 0 then return end
   local mine = Crew.myQuests()
-  local shared = 0
+  local withYou = 0   -- crewmates who have at least one quest you have
   for _, t in ipairs(mates) do
-    for _, q in ipairs(t.quests or {}) do if mine[q.id] then shared = shared + 1 end end
+    for _, q in ipairs(t.quests or {}) do if mine[q.id] then withYou = withYou + 1 break end end
   end
   tt:AddLine(" ")
-  tt:AddLine(GOLD .. "Crew|r " .. MUTED .. string.format("%d toon(s) · %d on your quests", #mates, shared))
+  tt:AddLine(GOLD .. "Crew|r " .. MUTED .. string.format("%d toon(s) · %d on a quest you have", #mates, withYou))
   for i, t in ipairs(mates) do
     if i > 6 then tt:AddLine(MUTED .. string.format("  +%d more", #mates - 6)) break end
     tt:AddLine(string.format("  %s · %d quest(s) · %s", t.name or "?", #(t.quests or {}), t.zone or "somewhere"), 1, 1, 1)
@@ -179,16 +150,26 @@ end
 
 -- The window -------------------------------------------------------------------------------
 
-local win
+local win, db
 local function build()
   win = CreateFrame("Frame", "CrewlogCrewFrame", UIParent, "BasicFrameTemplateWithInset")
   win:SetSize(520, 460)
-  win:SetPoint("CENTER")
+  local pos = db and db.ui and db.ui.crewPos
+  if type(pos) == "table" and pos[1] then
+    win:SetPoint(pos[1], UIParent, pos[2] or pos[1], tonumber(pos[3]) or 0, tonumber(pos[4]) or 0)
+  else
+    win:SetPoint("CENTER")
+  end
   win:SetMovable(true)
+  win:SetClampedToScreen(true)
   win:EnableMouse(true)
   win:RegisterForDrag("LeftButton")
   win:SetScript("OnDragStart", win.StartMoving)
-  win:SetScript("OnDragStop", win.StopMovingOrSizing)
+  win:SetScript("OnDragStop", function(self)
+    self:StopMovingOrSizing()
+    local point, _, rel, x, y = self:GetPoint(1)
+    if db and db.ui and type(point) == "string" then db.ui.crewPos = { point, rel, x, y } end
+  end)
   win:SetFrameStrata("DIALOG")
   if type(win.TitleText) == "table" then win.TitleText:SetText("Crewlog · Crew") end
   tinsert(UISpecialFrames, "CrewlogCrewFrame") -- Escape closes it
@@ -237,14 +218,24 @@ function Crew.Show(myGuid, mode)
     or Crew.lines(data, myGuid, Crew.myQuests(), ns.Live and ns.Live.list() or {})
   win.text:SetText(table.concat(lines, "\n"))
   win.body:SetHeight(math.max(10, win.text:GetStringHeight() + 8))
-  win.foot:SetText("From the app " .. ago(data and data.generatedAt) .. " · click the compass to refresh")
+  win.foot:SetText(U.inboxAge(data and data.generatedAt) .. " · " .. U.SYNC_HINT)
   win:Show()
 end
 
 -- Live party changes redraw the window while it's open.
 function Crew.Refresh(myGuid)
-  if win and win:IsShown() then Crew.Show(myGuid, win.mode) end
+  if win and win:IsShown() then Crew.Show(myGuid or win.guid, win.mode) end
 end
+
+-- So do changes to your own quest log (accepted, turned in, progress), once things settle.
+Crew.QUEST_DEBOUNCE = 0.5
+local questEvents = CreateFrame("Frame")
+for _, e in ipairs({ "QUEST_ACCEPTED", "QUEST_TURNED_IN", "QUEST_REMOVED", "QUEST_LOG_UPDATE" }) do questEvents:RegisterEvent(e) end
+questEvents:SetScript("OnEvent", function()
+  if win and win:IsShown() then U.debounce("crewWindow", Crew.QUEST_DEBOUNCE, function() Crew.Refresh() end) end
+end)
+
+function Crew.Start(database) db = database end
 
 function Crew.Toggle(myGuid, mode)
   if win and win:IsShown() and (mode == nil or mode == win.mode) then win:Hide() else Crew.Show(myGuid, mode) end

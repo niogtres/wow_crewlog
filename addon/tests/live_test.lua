@@ -142,6 +142,13 @@ local text = table.concat(ns.Crew.lines(Crewlog_Inbox, st.guid, ns.Crew.myQuests
 check(text:find("Live in your party", 1, true) and text:find("Brogg", 1, true) and text:find("you too", 1, true), "crew window shows the live party")
 check(text:find("(live above)", 1, true), "journal toon who is live isn't repeated")
 check(text:find("9/10", 1, true), "live progress shown")
+check(text:find("just now", 1, true) and not text:find("last seen", 1, true), "a peer heard from lately is live")
+local heard = bob.at
+bob.at = st.time - 300
+text = table.concat(ns.Crew.lines(Crewlog_Inbox, st.guid, ns.Crew.myQuests(), Live.list()), "\n")
+check(text:find("Brogg|r |cff8FA39C(lvl 5 · 1 quest · last seen 5 min ago)", 1, true), "a peer gone quiet says when it was last seen")
+check(not Live.fresh(bob) and Live.seen(bob) == "last seen 5 min ago", "fresh is two heartbeats")
+bob.at = heard
 GameTooltip.lines = {}
 ns.UI.Tooltip(GameTooltip)
 check(table.concat(GameTooltip.lines, "\n"):find("with Crewlog, live", 1, true), "tooltip shows the live party")
@@ -162,6 +169,7 @@ check(Live._icons[plate] == nil and H.cvars.nameplateShowFriends == "0", "no mar
 H.inCombat = true
 SlashCmdList.CREWLOG("markers")
 check(not db.ui.markers and H.cvars.nameplateShowFriends == "0", "markers can't be switched in combat")
+check(H.chat[#H.chat]:find("can't change markers in combat: try again after the fight.", 1, true), "says why: " .. H.chat[#H.chat])
 H.inCombat = false
 SlashCmdList.CREWLOG("markers")
 check(db.ui.markers and H.cvars.nameplateShowFriends == "1", "markers on: friendly nameplates switched on")

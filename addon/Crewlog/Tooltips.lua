@@ -1,19 +1,13 @@
--- Crew lines on quest tooltips (DESIGN §5.5): "Brogg 3/8 · Ashka done ✓". From the live party (Live.lua) and the
--- journal crew in the Inbox. Hooks whatever quest tooltips this client has; each hook only if the function exists.
+-- Crew lines on quest tooltips (DESIGN §5.5): "Brogg 3/8 · 2 h ago", "Ashka done ✓". From the live party (Live.lua)
+-- and the journal crew in the Inbox (with how old their last sync is). Hooks whatever quest tooltips this client has;
+-- each hook only if the function exists.
 local _, ns = ...
+local U = ns.U
 local Tips = {}
 ns.Tooltips = Tips
 
-local GOLD = "|cffE3A21A"
-local MUTED = "|cff8FA39C"
-
-local function inbox() return rawget(_G, "Crewlog_Inbox") end
-
-local function progressText(done, total, ready)
-  if ready then return GOLD .. "ready to turn in|r" end
-  if (total or 0) > 0 then return string.format("%d/%d", done or 0, total) end
-  return "on it"
-end
+local GOLD, MUTED = U.C.GOLD, U.C.MUTED
+local inbox = U.inbox
 
 -- Lines for one quest: each crewmate who has it (live party first, then the journal crew of the toon you play,
 -- Crew.mates) or has done it.
@@ -24,10 +18,8 @@ function Tips.lines(questId, myGuid)
     local q = e.peer.quests[questId]
     if q then
       seen[e.guid] = true
-      local done = 0
-      for _, o in ipairs(q.o) do if o.h >= o.n then done = done + 1 end end
-      local txt = (#q.o == 1 and not q.ready) and string.format("%d/%d", q.o[1].h, q.o[1].n) or progressText(done, #q.o, q.ready)
-      out[#out + 1] = string.format("%s%s|r %s  %s(live)|r", Live.hex(e.guid), e.peer.name or "?", txt, MUTED)
+      local when = Live.seen(e.peer) or "live"
+      out[#out + 1] = string.format("%s%s|r %s  %s(%s)|r", Live.hex(e.guid), e.peer.name or "?", U.progressText(q), MUTED, when)
     end
   end
   local data = inbox()
@@ -37,7 +29,8 @@ function Tips.lines(questId, myGuid)
         for _, q in ipairs(t.quests or {}) do
           if q.id == questId then
             seen[t.guid] = true
-            out[#out + 1] = string.format("%s %s", t.name or "?", progressText(q.done, q.total, q.ready))
+            local age = (t.updated or 0) > 0 and string.format("  %s· %s|r", MUTED, U.ago(t.updated)) or ""
+            out[#out + 1] = string.format("%s %s%s", t.name or "?", U.progressText(q), age)
           end
         end
         if not seen[t.guid] then
