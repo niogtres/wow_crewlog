@@ -2,6 +2,9 @@
 
 What changed in the Crewlog app and addon, newest first.
 
+## 0.9.24 — 2026-12-05
+- Addon: invites only from people you know (compass menu, or /cl invites): group and guild invites from anyone but your friends, Battle.net friends, guild, journal crew and people you whispered with in the last 90 minutes are declined, and chat says whose. Off unless you turn it on.
+
 ## 0.9.23 — 2026-12-01
 - Addon: after a sync that sent updates, the Sync button (the compass, and the hotbar's) glows for a few seconds: one more sync brings your crew's news back. The compass tooltip says so until it's in.
 
