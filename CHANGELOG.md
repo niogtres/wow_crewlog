@@ -2,6 +2,9 @@
 
 What changed in the Crewlog app and addon, newest first.
 
+## 0.9.25 — 2026-12-05
+- Addon: invites only from people you know works with WoW: Forever's group invites (no more Lua error when someone invites you).
+
 ## 0.9.24 — 2026-12-05
 - Addon: invites only from people you know (compass menu, or /cl invites): group and guild invites from anyone but your friends, Battle.net friends, guild, journal crew and people you whispered with in the last 90 minutes are declined, and chat says whose. Off unless you turn it on.
 
