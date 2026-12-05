@@ -36,6 +36,10 @@ H.fire("PLAYER_LOGIN")
 local I = ns.Invites
 local db = CrewlogDB
 local function last() return H.chat[#H.chat] or "" end
+
+-- Crewlog says hello as the game loads: version, crew, and how to reach it.
+check(#H.chat == 1 and last():find("loaded · 1 journal, 1 crewmate · crew data", 1, true) and last():find("/cl help", 1, true),
+  "one chat line on load: what's running, your crew, and /cl help")
 local function groupInvite(name, guid) H.fire("PARTY_INVITE_REQUEST", name, false, false, false, true, false, guid, false) end
 
 -- Off to start: nothing declined, nothing remembered about whispers.

@@ -27,6 +27,26 @@ C.listeners[#C.listeners + 1] = function(ev)
   if debugEvents then say("|cff8FA39C#" .. ev.s .. "|r " .. describe(ev)) end
 end
 
+-- One line as the game loads: what's running and how to reach it. After a sync's reload it says the sync went
+-- through; when news is on its way back, UI.CheckReturns speaks instead.
+local function greet()
+  local synced = type(db.ui.syncAt) == "number" and U.now() - db.ui.syncAt < 120
+  db.ui.syncAt = nil
+  if UI.newsOnItsWay() then return end
+  local inbox, journals, mates, seen = U.inbox(), 0, 0, {}
+  for _, j in ipairs((inbox and inbox.journals) or {}) do
+    journals = journals + 1
+    for _, t in ipairs(j.toons or {}) do
+      if t.guid and not db.chars[t.guid] and not seen[t.guid] then seen[t.guid] = true; mates = mates + 1 end
+    end
+  end
+  local crew = journals == 0 and "no journal yet"
+    or string.format("%d journal%s, %d crewmate%s", journals, journals == 1 and "" or "s", mates, mates == 1 and "" or "s")
+  local data = inbox and ("crew data " .. U.ago(db.lastInbox)) or "no crew data from the app yet"
+  local head = synced and "synced: the Crewlog app picks up your progress now" or ("v" .. VERSION .. " loaded")
+  say(head .. " · " .. crew .. " · " .. data .. " · " .. KEY .. "/cl help|r or click the compass")
+end
+
 frame:SetScript("OnEvent", function(_, event, ...)
   if event == "ADDON_LOADED" then
     if ... ~= ADDON then return end
@@ -54,6 +74,7 @@ frame:SetScript("OnEvent", function(_, event, ...)
     ns.Arrow.Start(db)
     ns.Bar.Start(db)
     UI.CheckReturns()
+    greet()
     return
   end
   if event == "PLAYER_REGEN_ENABLED" then UI.OnCombatEnded() return end

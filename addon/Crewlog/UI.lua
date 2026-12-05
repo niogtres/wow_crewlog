@@ -20,6 +20,7 @@ local RETURN_WAIT = 600   -- seconds: past this, the app isn't bringing anything
 local function markSync()
   local events, harvest = S.pendingCount(db)
   if events + harvest > 0 and not db.ui.syncSentAt then db.ui.syncSentAt = U.now() end
+  db.ui.syncAt = U.now()   -- the reload is a sync: the greeting after it says so (Core)
 end
 
 --- Whether a sync sent updates whose news hasn't reached the game yet (the Inbox that loaded is older).
