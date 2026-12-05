@@ -2,6 +2,10 @@
 
 What changed in the Crewlog app and addon, newest first.
 
+## 0.9.26 — 2026-12-05
+- Addon: Crewlog says hello in chat as the game loads: its version, your journals and crewmates, how fresh your crew data is, and /cl help. After a sync it says the sync went through.
+- Addon: the hotbar can hold Invites only from people I know; the button is lit while it's on.
+
 ## 0.9.25 — 2026-12-05
 - Addon: invites only from people you know works with WoW: Forever's group invites (no more Lua error when someone invites you).
 
