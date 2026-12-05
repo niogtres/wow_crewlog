@@ -49,6 +49,7 @@ frame:SetScript("OnEvent", function(_, event, ...)
     ns.Way.Start()
     ns.Vendor.Start(db)
     ns.Givers.Start(db, C.guid())
+    ns.Invites.Start(db)
     ns.Route.Start(db)
     ns.Arrow.Start(db)
     ns.Bar.Start(db)
@@ -78,6 +79,7 @@ local HELP = {
   { "/cl quiet", "at vendors and quest givers, only tell me when something needs me" },
   { "/cl tips", "your crew on quest tooltips, on or off" },
   { "/cl bar", "the Crewlog hotbar: Sync now and three buttons you choose" },
+  { "/cl invites", "group and guild invites only from friends, guild, crew and recent whispers" },
   { "/cl minimap", "hide or show the minimap button" },
   { "/cl debug", "sync details and an echo of every event" },
 }
@@ -102,9 +104,9 @@ local function status()
   say(string.format("group: %s · crewmate colours %s · markers %s · crew upload %s",
     ns.Live.channel() and (fresh .. " with Crewlog, live" .. (#live > fresh and (", " .. (#live - fresh) .. " gone quiet") or "")) or "not in a group",
     onOff(db.ui.colors), onOff(db.ui.markers), ns.Live.relayOn() and ("on (" .. relayed .. " waiting)") or "off"))
-  say(string.format("at vendors: sell grey items %s · repair %s · at quest givers: accept %s · turn in %s · quiet %s · crew on quest tooltips %s · hotbar %s",
+  say(string.format("at vendors: sell grey items %s · repair %s · at quest givers: accept %s · turn in %s · quiet %s · crew on quest tooltips %s · hotbar %s · invites only from people you know %s",
     onOff(ns.Vendor.junkOn()), onOff(ns.Vendor.repairOn()), onOff(ns.Givers.acceptOn()), onOff(ns.Givers.turnInOn()), onOff(UI.quietOn()),
-    onOff(ns.Tooltips.on()), onOff(ns.Bar.on())))
+    onOff(ns.Tooltips.on()), onOff(ns.Bar.on()), onOff(ns.Invites.on())))
   say("this toon's progress " .. (ns.Live.key() and "may be uploaded by crewmates (allowed on the website)" or "is uploaded only by you"))
 end
 
@@ -130,6 +132,7 @@ local TOGGLES = {
   quiet = function() UI.setQuiet(not UI.quietOn()) end,
   tips = function() ns.Tooltips.setOn(not ns.Tooltips.on()) end,
   bar = function() ns.Bar.setOn(not ns.Bar.on()) end,
+  invites = function() ns.Invites.setOn(not ns.Invites.on()) end,
   minimap = function() UI.SetMinimapShown(db.ui.hideMinimap == true) end,
 }
 TOGGLES.colours = TOGGLES.colors

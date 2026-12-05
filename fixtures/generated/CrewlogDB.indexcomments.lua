@@ -155,5 +155,6 @@ CrewlogDB = {
 	["schema"] = 1,
 	["ui"] = {
 		["hideMinimap"] = false,
+		["syncSentAt"] = 1795450008,
 	},
 }

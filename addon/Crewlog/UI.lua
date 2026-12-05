@@ -105,6 +105,8 @@ function UI.MenuItems()
     } },
     UI.VendorItem(),
     UI.GiversItem(),
+    { text = "Invites only from people I know", hint = "Group and guild invites from anyone but friends, your guild, your crew and people you whispered with in the last 90 minutes are declined",
+      isOn = function() return ns.Invites.on() end, run = function() ns.Invites.setOn(not ns.Invites.on()) end },
     { text = "Hotbar", hint = "A small bar with Sync now and three buttons you choose (right-click one). Drag it anywhere.",
       isOn = function() return ns.Bar.on() end, run = function() ns.Bar.setOn(not ns.Bar.on()) end },
     { text = "Hide minimap button", hint = "/cl minimap brings it back", run = function() UI.SetMinimapShown(false) end },
