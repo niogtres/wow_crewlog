@@ -13,8 +13,8 @@ local db, frame
 
 local function guid() return ns.Collector.guid() end
 
--- What a slot can do: actions, not settings (those stay in the compass menu). `short` fits on the button; `text` is the
--- name in the chooser and the tooltip.
+-- What a slot can do: actions, and the one setting players flip often (invites). `short` fits on the button; `text` is
+-- the name in the chooser and the tooltip; `isOn` lights the button while it's on.
 Bar.ACTIONS = {
   { id = "crew", short = "Crew", text = "Crew window", hint = "Your journal crew, and crewmates in your group, live",
     run = function() ns.Crew.Toggle(guid(), "crew") end },
@@ -26,6 +26,10 @@ Bar.ACTIONS = {
     run = function() ns.Route.back() end },
   { id = "sort", short = "Sort", text = "Sort quest tracker by route", hint = "Once: the quests of the next stops first",
     run = function() ns.Route.sortTracker() end },
+  { id = "invites", short = "Invites", text = "Invites only from people I know",
+    hint = "Declines group and guild invites from strangers. Lit while it's on",
+    isOn = function() return ns.Invites.on() end,
+    run = function() ns.Invites.setOn(not ns.Invites.on()) end },
   { id = "menu", short = "Menu", text = "The Crewlog menu", hint = "Everything else, as on the compass",
     run = function(button) ns.UI.Menu(button) end },
 }

@@ -456,6 +456,11 @@ do
   frame.slots[2].scripts.OnClick(frame.slots[2], "LeftButton")
   ns.Route.sortTracker = sortTracker
   check(sorted == 1, "hotbar: a click runs the button's action (Sort quest tracker by route)")
+  Bar.setSlot(3, "invites")
+  frame.slots[3].scripts.OnClick(frame.slots[3], "LeftButton")
+  check(ns.Invites.on() and Bar.slot(3).isOn(), "hotbar: the invites button turns invites only from people you know on, and shows it")
+  frame.slots[3].scripts.OnClick(frame.slots[3], "LeftButton")
+  check(not ns.Invites.on(), "hotbar: ... and off again")
   db.ui.barSlots[3] = "tips"
   check(Bar.slot(3).id == "nextstop", "hotbar: a slot saved with an action that's gone falls back to its default")
   frame.slots[1].scripts.OnClick(frame.slots[1], "RightButton")   -- no game menu here: the next action in the list
