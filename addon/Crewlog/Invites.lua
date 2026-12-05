@@ -54,10 +54,17 @@ end
 
 -- Who may invite ----------------------------------------------------------------------------------
 
+-- The game's own checks, kept from throwing (an odd argument must never break an invite).
+local function ask(fn, ...)
+  if not fn then return nil end
+  local ok, r = pcall(fn, ...)
+  return ok and r or nil
+end
+
 local function friend(name, guid)
   local FL = C_FriendList
   if FL then
-    if guid and FL.IsFriend and FL.IsFriend(guid) then return true end
+    if guid and ask(FL.IsFriend, guid) then return true end
     if FL.GetNumFriends and FL.GetFriendInfoByIndex then
       for i = 1, FL.GetNumFriends() or 0 do
         local f = FL.GetFriendInfoByIndex(i)
@@ -72,7 +79,7 @@ local function bnetFriend(name, guid)
   local BN = C_BattleNet
   if not BN then return false end
   if guid and BN.GetAccountInfoByGUID then
-    local a = BN.GetAccountInfoByGUID(guid)
+    local a = ask(BN.GetAccountInfoByGUID, guid)
     if a and a.isFriend ~= false then return true end
   end
   if BNGetNumFriends and BN.GetFriendNumGameAccounts and BN.GetFriendGameAccountInfo then
@@ -86,7 +93,7 @@ local function bnetFriend(name, guid)
   return false
 end
 
-local function guildmate(guid) return guid ~= nil and IsGuildMember ~= nil and IsGuildMember(guid) == true end
+local function guildmate(guid) return guid ~= nil and ask(IsGuildMember, guid) == true end
 
 local function crewmate(name, guid)
   local inbox = U.inbox()
@@ -99,9 +106,13 @@ local function crewmate(name, guid)
   return false
 end
 
+-- A player GUID, or nil: the invite events differ between clients (Forever's group invite has no GUID where the
+-- retail one has it), so only a real "Player-…" counts.
+local function playerGuid(v) return type(v) == "string" and v:find("^Player%-") and v or nil end
+
 --- Why this person may invite you ("friend", "guild", …), or nil when they're a stranger.
 function Invites.knows(name, guid)
-  if guid == "" then guid = nil end
+  guid = playerGuid(guid)
   if friend(name, guid) then return "friend" end
   if bnetFriend(name, guid) then return "Battle.net friend" end
   if guildmate(guid) then return "guild" end
@@ -127,8 +138,9 @@ end
 --- An invite came in: decline it unless invites are open or the inviter is someone you know. Returns true if declined.
 function Invites.handle(kind, name, guid)
   if not Invites.on() then return false end
-  prune()
-  if Invites.knows(name, guid) then return false end
+  -- Anything going wrong lets the invite through, as if Crewlog weren't there.
+  local ok, known = pcall(function() prune() return Invites.knows(name, guid) end)
+  if not ok or known then return false end
   decline(kind, name)
   return true
 end
@@ -143,15 +155,20 @@ function Invites.Start(theDb)
   end
   f:SetScript("OnEvent", function(_, event, ...)
     if event == "PARTY_INVITE_REQUEST" then
-      local name, _, _, _, _, _, guid = ...
-      Invites.handle("group", name, guid)
+      -- (name, …): the GUID's place differs between clients, so take the first value that is one.
+      local guid
+      for i = 2, select("#", ...) do
+        local v = playerGuid((select(i, ...)))
+        if v then guid = v break end
+      end
+      Invites.handle("group", (...), guid)
     elseif event == "GUILD_INVITE_REQUEST" then
       Invites.handle("guild", (...), nil)   -- a guild invite carries only the inviter's name
     else
       -- Whispers, both ways: (text, sender, …, guid as the 12th). Only remembered while the setting is on.
       if not Invites.on() then return end
       local _, who, _, _, _, _, _, _, _, _, _, guid = ...
-      Invites.whispered(who, guid)
+      Invites.whispered(who, playerGuid(guid))
     end
   end)
 end

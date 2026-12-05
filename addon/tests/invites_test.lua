@@ -60,6 +60,19 @@ groupInvite("Stranger", "Player-1-STRANGER")
 check(declined.group == 1 and hidden[#hidden] == "PARTY_INVITE", "a stranger's group invite is declined and its popup closed")
 check(last():find("declined a group invite from Stranger", 1, true), "chat says whose invite was declined")
 
+-- Forever's group invite has no GUID where the retail one has it (false there): no error, decided by name.
+IsGuildMember = function(guid) assert(type(guid) == "string", "Usage: IsGuildMember(guid or \"unitToken\")") return guid == "Player-1-GUILDIE" end
+H.fire("PARTY_INVITE_REQUEST", "Pal", false, false, false, false, false, false, false)
+check(declined.group == 1, "an invite with false where the GUID would be: a friend by name gets through, no error")
+H.fire("PARTY_INVITE_REQUEST", "Stranger2", false, false, false, false, false, false, false)
+check(declined.group == 2, "... and a stranger by name is declined")
+H.fire("PARTY_INVITE_REQUEST", "Guildie", false, "Player-1-GUILDIE")
+check(declined.group == 2, "a GUID anywhere in the invite is found (a guildmate gets through)")
+IsGuildMember = function() error("boom") end
+H.fire("PARTY_INVITE_REQUEST", "Odd", "Player-1-ODD")
+check(declined.group == 3, "a game check that errors counts as no, without breaking the invite")
+declined.group = 1
+
 -- Whisper partners, both ways, for 90 minutes: across a reload too (kept in the saved data).
 H.fire("CHAT_MSG_WHISPER", "hi", "Whisperer", "", "", "", "", 0, 0, "", 0, 1, "Player-1-WHISP")
 H.fire("CHAT_MSG_WHISPER_INFORM", "lfg?", "Asked-Realm", "", "", "", "", 0, 0, "", 0, 2, "Player-1-ASKED")
