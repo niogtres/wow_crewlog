@@ -1,7 +1,7 @@
 -- Invites (off until turned on: compass menu, or /cl invites): group and guild invites only from people you know.
 -- Who counts: friends, Battle.net friends, your guild (group invites), your journal crew, and whoever you whispered
--- with in the last 90 minutes. Anyone else's invite is declined, and chat says so. Group finder and instance offers
--- aren't invites and stay as they are.
+-- with in the last 90 minutes. Anyone else's invite is declined, and chat says so. While you use the Group Finder (listed,
+-- or applied to a group) group invites get through: strangers inviting you is the point there.
 local _, ns = ...
 local U = ns.U
 local Invites = {}
@@ -15,7 +15,7 @@ function Invites.on() return db ~= nil and db.ui.invites == true end
 function Invites.setOn(on)
   db.ui.invites = on or nil
   if not on then db.whispers = nil end   -- nothing kept about whispers while it's off
-  U.say(on and "invites: only friends, your guild, your crew and people you whispered with in the last 90 minutes can invite you to a group or guild; other invites are declined."
+  U.say(on and "invites: only friends, your guild, your crew and people you whispered with in the last 90 minutes can invite you to a group or guild; other invites are declined (not while you use the Group Finder)."
     or "invites: everyone's invites reach you again.")
 end
 
@@ -111,6 +111,23 @@ end
 -- retail one has it), so only a real "Player-…" counts.
 local function playerGuid(v) v = U.plain(v) return type(v) == "string" and v:find("^Player%-") and v or nil end
 
+-- The Group Finder: listed there yourself, or applied to a group, and strangers inviting you is the point. Either one
+-- lets group invites through (while it lasts, and a few minutes after: the invite can come just as the listing ends).
+local FINDER_GRACE = 5 * 60
+local finderSeen = 0
+local function usingGroupFinder()
+  local L = C_LFGList
+  local using = false
+  if L then
+    if ask(L.HasActiveEntryInfo) then using = true end
+    local apps = ask(L.GetApplications)
+    if type(apps) == "table" and #apps > 0 then using = true end
+  end
+  if using then finderSeen = U.now() end
+  return using or (finderSeen > 0 and U.now() - finderSeen <= FINDER_GRACE)
+end
+Invites.usingGroupFinder = usingGroupFinder
+
 --- Why this person may invite you ("friend", "guild", …), or nil when they're a stranger.
 function Invites.knows(name, guid)
   guid = playerGuid(guid)
@@ -140,7 +157,11 @@ end
 function Invites.handle(kind, name, guid)
   if not Invites.on() then return false end
   -- Anything going wrong lets the invite through, as if Crewlog weren't there.
-  local ok, known = pcall(function() prune() return Invites.knows(name, guid) end)
+  local ok, known = pcall(function()
+    prune()
+    if kind == "group" and usingGroupFinder() then return "group finder" end
+    return Invites.knows(name, guid)
+  end)
   if not ok or known then return false end
   decline(kind, name)
   return true

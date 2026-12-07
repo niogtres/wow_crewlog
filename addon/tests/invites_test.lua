@@ -77,6 +77,28 @@ H.fire("PARTY_INVITE_REQUEST", "Odd", "Player-1-ODD")
 check(declined.group == 3, "a game check that errors counts as no, without breaking the invite")
 declined.group = 1
 
+-- The Group Finder: listed yourself, or applied to a group, and strangers' invites get through (and for a few minutes after).
+local listed, apps = false, {}
+C_LFGList = { HasActiveEntryInfo = function() return listed end, GetApplications = function() return apps end }
+listed = true
+groupInvite("Leader", "Player-1-LEADER")
+check(declined.group == 1, "listed in the Group Finder: a stranger's group invite gets through")
+listed, apps = false, { 42 }
+groupInvite("Leader2", "Player-1-LEADER2")
+check(declined.group == 1, "applied to a group there: its leader's invite gets through")
+apps = {}
+st.time = st.time + 4 * 60
+groupInvite("Leader3", "Player-1-LEADER3")
+check(declined.group == 1, "... and a few minutes after the listing ends")
+H.fire("GUILD_INVITE_REQUEST", "Recruiter0", "Some Guild")
+check(declined.guild == 1, "the Group Finder doesn't open the door to guild invites")
+declined.guild = 0
+st.time = st.time + 6 * 60
+groupInvite("Stranger", "Player-1-STRANGER")
+check(declined.group == 2, "Group Finder long done: strangers are declined again")
+declined.group = 1
+C_LFGList = nil
+
 -- Whisper partners, both ways, for 90 minutes: across a reload too (kept in the saved data).
 H.fire("CHAT_MSG_WHISPER", "hi", "Whisperer", "", "", "", "", 0, 0, "", 0, 1, "Player-1-WHISP")
 H.fire("CHAT_MSG_WHISPER_INFORM", "lfg?", "Asked-Realm", "", "", "", "", 0, 0, "", 0, 2, "Player-1-ASKED")
