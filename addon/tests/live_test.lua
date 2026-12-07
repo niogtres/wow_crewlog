@@ -174,6 +174,20 @@ H.inCombat = false
 SlashCmdList.CREWLOG("markers")
 check(db.ui.markers and H.cvars.nameplateShowFriends == "1", "markers on: friendly nameplates switched on")
 check(Live._icons[plate] ~= nil, "marker attached to the party member's nameplate")
+-- In instances the game's GUIDs can be secret values: they can't be table keys. Treated as unknown: no marker, no error.
+do
+  local SECRET = setmetatable({}, { __tostring = function() return "<secret string>" end })
+  issecretvalue = function(v) return v == SECRET end
+  local realGuid = UnitGUID
+  UnitGUID = function(u) if u == "nameplate2" then return SECRET end return realGuid(u) end
+  local peersMeta = getmetatable(Live.peers)
+  setmetatable(Live.peers, { __index = function(_, k) if k == SECRET then error("attempted to index a table that cannot be indexed with secret keys") end end })
+  local plate2 = H.addPlate("nameplate2")
+  local ok, err = pcall(H.fire, "NAME_PLATE_UNIT_ADDED", "nameplate2")
+  check(ok and (Live._icons[plate2] == nil or not Live._icons[plate2]:IsShown()), "a nameplate with a secret GUID gets no marker and no error: " .. tostring(err))
+  setmetatable(Live.peers, peersMeta)
+  UnitGUID, issecretvalue = realGuid, nil
+end
 SlashCmdList.CREWLOG("markers")
 check(not db.ui.markers and H.cvars.nameplateShowFriends == "0", "markers off: nameplate setting restored")
 H.cvars.nameplateShowFriends = "1"

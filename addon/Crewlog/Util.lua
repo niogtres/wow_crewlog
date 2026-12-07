@@ -26,6 +26,14 @@ end
 
 function U.onOff(x) return x and "on" or "off" end
 
+--- A value from the game, or nil when the game keeps it secret (in instances, unit GUIDs and names can be "secret
+--- values": comparing them, using them as table keys or string-matching them throws). Secret counts as unknown.
+function U.plain(v)
+  local isSecret = rawget(_G, "issecretvalue")
+  if isSecret and isSecret(v) then return nil end
+  return v
+end
+
 --- "just now", "5 min ago", "2 h ago", "3 days ago"; "never" for nil or 0.
 function U.ago(t)
   if not t or t == 0 then return "never" end

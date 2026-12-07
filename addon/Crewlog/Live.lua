@@ -278,7 +278,7 @@ local function unitOf(guid)
   local raid = IsInRaid and IsInRaid()
   for i = 1, n do
     local u = raid and ("raid" .. i) or ("party" .. i)
-    if UnitGUID(u) == guid then return u end
+    if U.plain(UnitGUID(u)) == guid then return u end
   end
 end
 
@@ -288,7 +288,7 @@ function Live.trusted(guid, channel, sender)
   if not GROUP_CHANNELS[channel or ""] then return false end
   local unit = unitOf(guid)
   if not unit then return false end
-  local name = UnitName(unit)
+  local name = U.plain(UnitName(unit))
   local short = sender and sender:match("^([^%-]+)")
   return name ~= nil and short ~= nil and short == name
 end
@@ -365,7 +365,7 @@ local function groupGuids()
   local n = GetNumGroupMembers and GetNumGroupMembers() or 0
   local raid = IsInRaid and IsInRaid()
   for i = 1, n do
-    local g = UnitGUID(raid and ("raid" .. i) or ("party" .. i))
+    local g = U.plain(UnitGUID(raid and ("raid" .. i) or ("party" .. i)))
     if g then set[g] = true end
   end
   return set
@@ -450,7 +450,7 @@ local function attach(unit)
   if not (C_NamePlate and C_NamePlate.GetNamePlateForUnit) then return end
   local plate = C_NamePlate.GetNamePlateForUnit(unit)
   if not plate then return end
-  local g = UnitGUID(unit)
+  local g = U.plain(UnitGUID(unit))
   local ic = icons[plate]
   if not (db.ui.markers and g and Live.peers[g]) then
     if ic then ic:Hide() end
@@ -516,6 +516,7 @@ for _, e in ipairs({ "CHAT_MSG_ADDON", "GROUP_ROSTER_UPDATE", "QUEST_LOG_UPDATE"
 end
 frame:SetScript("OnEvent", function(_, event, a1, a2, a3, a4)
   if not myGuid then return end
+  a1, a2, a3, a4 = U.plain(a1), U.plain(a2), U.plain(a3), U.plain(a4)   -- secret in instances: unknown
   if event == "CHAT_MSG_ADDON" then
     if a1 == Live.PREFIX then Live.handle(a2 or "", a3, a4) end
   elseif event == "GROUP_ROSTER_UPDATE" then

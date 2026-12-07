@@ -97,7 +97,7 @@ end
 
 -- Why an offered quest is yours to decide, or nil.
 function Givers.whyNotAccept(id)
-  local npc = call(UnitGUID, "questnpc") or call(UnitGUID, "npc")
+  local npc = U.plain(call(UnitGUID, "questnpc")) or U.plain(call(UnitGUID, "npc"))
   if type(npc) == "string" and npc:find("^Player%-") then return "another player shared it" end
   if call(QuestFlagsPVP) then return "it flags you for PvP" end
   local Q = C_QuestLog or {}

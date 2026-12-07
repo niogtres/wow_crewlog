@@ -21,6 +21,7 @@ end
 
 -- A name as the game shows it, without the realm, lowercase (Forever's realm names are empty anyway).
 local function key(name)
+  name = U.plain(name)
   if type(name) ~= "string" or name == "" then return nil end
   if Ambiguate then name = Ambiguate(name, "none") end
   return (name:match("^([^%-]+)") or name):lower()
@@ -108,7 +109,7 @@ end
 
 -- A player GUID, or nil: the invite events differ between clients (Forever's group invite has no GUID where the
 -- retail one has it), so only a real "Player-…" counts.
-local function playerGuid(v) return type(v) == "string" and v:find("^Player%-") and v or nil end
+local function playerGuid(v) v = U.plain(v) return type(v) == "string" and v:find("^Player%-") and v or nil end
 
 --- Why this person may invite you ("friend", "guild", …), or nil when they're a stranger.
 function Invites.knows(name, guid)
@@ -132,7 +133,7 @@ local function decline(kind, name)
     if StaticPopup_Hide then StaticPopup_Hide("GUILD_INVITE") end
   end
   U.say(string.format("declined a %s invite from %s: not a friend, guildmate, crewmate or someone you whispered with. (/cl invites lets everyone's through)",
-    kind, name or "someone"))
+    kind, U.plain(name) or "someone"))
 end
 
 --- An invite came in: decline it unless invites are open or the inviter is someone you know. Returns true if declined.

@@ -21,7 +21,7 @@ end
 -- Who is the quest dialog talking to? NPC, object, or an item that started the quest.
 local function source(startItemID)
   if type(startItemID) == "number" and startItemID > 0 then return { item = startItemID } end
-  local id, kind = U.parseUnitGuid(UnitGUID("npc"))
+  local id, kind = U.parseUnitGuid(U.plain(UnitGUID("npc")))
   if not id then return nil end
   local map, x, y = playerPos()
   local s = { map = map, x = x, y = y }
