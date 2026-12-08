@@ -21,6 +21,7 @@ function S.init(sv, addonVersion)
   db.events = db.events or {}
   db.harvest = db.harvest or {}
   db.harvest.quests = db.harvest.quests or {}
+  db.harvest.offers = db.harvest.offers or {}
   return db
 end
 
@@ -68,6 +69,9 @@ function S.prune(db, inbox)
     for qid, h in pairs(db.harvest.quests) do
       if (h.t or 0) <= hAck then db.harvest.quests[qid] = nil; droppedH = droppedH + 1 end
     end
+    for npc, o in pairs(db.harvest.offers or {}) do
+      if (o.t or 0) <= hAck then db.harvest.offers[npc] = nil; droppedH = droppedH + 1 end
+    end
   end
   return droppedEv, droppedH
 end
@@ -75,5 +79,6 @@ end
 function S.pendingCount(db)
   local n = 0
   for _ in pairs(db.harvest.quests) do n = n + 1 end
+  for _ in pairs(db.harvest.offers or {}) do n = n + 1 end
   return #db.events, n
 end

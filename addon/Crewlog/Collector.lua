@@ -224,6 +224,8 @@ C.handlers = {
   end,
 
   QUEST_DETAIL = function(startItemID) H.onDetail(db, startItemID) end,
+  GOSSIP_SHOW = function() H.onGossip(db) end,
+  QUEST_GREETING = function() H.onGreeting(db) end,
   QUEST_COMPLETE = function() H.onComplete(db) end,
 
   PLAYER_LOGOUT = function()

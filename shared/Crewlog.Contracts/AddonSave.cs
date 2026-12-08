@@ -19,7 +19,14 @@ public sealed record AddonSave(
     IReadOnlyList<QuestEvent> Events,
     IReadOnlyList<HarvestedQuest> Harvest,
     long DroppedEvents,
-    IReadOnlyList<RelayedSnapshot>? Relayed = null);
+    IReadOnlyList<RelayedSnapshot>? Relayed = null,
+    IReadOnlyList<NpcOffer>? Offers = null);
+
+/// <summary>
+/// Which quests an NPC offered a toon when it last talked to it (addon 0.9.31+): the game's own answer to which quests
+/// that toon can get there, weighed by the website against the quest data. Level is the toon's at that moment.
+/// </summary>
+public sealed record NpcOffer(int NpcId, string CharacterGuid, DateTimeOffset At, int? Level, IReadOnlyList<int> Offered);
 
 /// <summary>
 /// A party member's live snapshot that this PC's addon kept for relaying (addon 0.9.0+, "Upload my party's progress";

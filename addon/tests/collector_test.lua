@@ -212,6 +212,26 @@ do
   check(p and p.x == 43.2 and p.y == 68.7, "the last position taken stays when the game can't say at save time")
 end
 do
+  -- What an NPC offers (gossip window, then a quest-only greeting): kept per NPC for the website.
+  st.npcGuid = "Creature-0-1-1-1-3143-0000000001"
+  C_GossipInfo = { GetAvailableQuests = function() return { { questID = 790 }, { questID = 804 } } end,
+    GetOptions = function() return { {} } end, GetActiveQuests = function() return {} end, ForceGossip = function() return false end }
+  H.fire("GOSSIP_SHOW")
+  local o = db.harvest.offers[3143]
+  check(o and o.g == st.guid and o.q[1] == 790 and o.q[2] == 804 and o.l and o.t, "gossip: the quests an NPC offers, per NPC")
+  st.npcGuid = "Creature-0-1-1-1-3287-0000000002"
+  GetNumAvailableQuests = function() return 1 end
+  GetAvailableQuestInfo = function(i) return false, 0, false, false, 5441 end
+  H.fire("QUEST_GREETING")
+  check(db.harvest.offers[3287] and db.harvest.offers[3287].q[1] == 5441, "greeting: the quests it lists")
+  GetAvailableQuestInfo = function(i) error("no such API") end
+  st.npcGuid = "Creature-0-1-1-1-9999-0000000003"
+  H.fire("QUEST_GREETING")
+  check(db.harvest.offers[9999] == nil, "greeting without quest ids: nothing noted")
+  GetNumAvailableQuests, GetAvailableQuestInfo, C_GossipInfo = nil, nil, nil
+  st.npcGuid = nil
+end
+do
   local rec = db.chars[st.guid]
   check(rec.skills == nil, "no profession API in the game: skills stay unknown")
   -- Professions (retail API): first profession, second none, fishing, cooking; the skill line id comes along.

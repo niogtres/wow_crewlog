@@ -40,6 +40,20 @@ public static class CrewlogSaveReader
                 if (value.AsTable() is { } h) harvest.Add(ReadHarvest(qid, h));
         harvest.Sort((a, b) => a.QuestId.CompareTo(b.QuestId));
 
+        var offers = new List<NpcOffer>();
+        if (db["harvest"].AsTable()?["offers"].AsTable() is { } offered)
+            foreach (var (npc, value) in offered.IntKeyed())
+                if (value.AsTable() is { } o && o["g"].AsString() is { } who && Time(o["t"]) is { } at)
+                {
+                    var ids = new List<int>();
+                    if (o["q"].AsTable() is { } q)
+                        foreach (var (_, v) in q.Pairs())
+                            if (v.AsInt() is { } id) ids.Add(id);
+                    ids.Sort();
+                    offers.Add(new NpcOffer(npc, who, at, o["l"].AsInt(), ids));
+                }
+        offers.Sort((a, b) => a.NpcId.CompareTo(b.NpcId));
+
         var relayed = new List<RelayedSnapshot>();
         if (db["relay"].AsTable() is { } relay)
             foreach (var (guid, value) in relay.StringKeyed())
@@ -55,7 +69,8 @@ public static class CrewlogSaveReader
             events,
             harvest,
             db["droppedEvents"].AsLong() ?? 0,
-            relayed.Count > 0 ? relayed : null);
+            relayed.Count > 0 ? relayed : null,
+            offers.Count > 0 ? offers : null);
     }
 
     private static CharacterSnapshot ReadCharacter(string guid, LuaTable rec)

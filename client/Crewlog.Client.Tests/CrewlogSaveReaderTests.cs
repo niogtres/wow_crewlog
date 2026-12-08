@@ -37,6 +37,11 @@ public class CrewlogSaveReaderTests
         Assert.Equal([788, 3911, 4641], c.Completed);
         Assert.Empty(c.Log);
 
+        Assert.Equal([3143, 3287], save.Offers!.Select(o => o.NpcId));   // what NPCs offered (gossip, greeting)
+        var offer = save.Offers![0];
+        Assert.Equal(("Player-6949-0A1B2C3D", 2), (offer.CharacterGuid, offer.Level));
+        Assert.Equal([790, 804], offer.Offered);
+
         Assert.Equal(9, save.Events.Count);
         Assert.Equal(Enumerable.Range(3, 9).Select(i => (long)i), save.Events.Select(e => e.Seq));
         Assert.Equal(

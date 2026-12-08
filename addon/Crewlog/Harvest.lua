@@ -71,4 +71,37 @@ function H.onAccepted(db, qid)
   e.scaling = info.isScaling or nil
 end
 
+-- Which quests an NPC offers this toon right now (addon 0.9.31+): the game's own answer to "can this toon get it?",
+-- which the website weighs against what the quest data says. Kept per NPC, the newest look wins.
+-- GOSSIP_SHOW and QUEST_GREETING list every quest the NPC has for you; grey ones only when the game shows them.
+local function noteOffers(db, ids)
+  local id, kind = U.parseUnitGuid(U.plain(UnitGUID("npc")))
+  if not id or kind == "object" then return end
+  local guid = U.plain(UnitGUID("player"))
+  if not guid then return end
+  db.harvest.offers = db.harvest.offers or {}
+  db.harvest.offers[id] = { t = U.now(), g = guid, l = UnitLevel("player"), q = U.copySorted(ids) }
+end
+
+function H.onGossip(db)
+  local G = C_GossipInfo
+  if not (G and G.GetAvailableQuests) then return end
+  local ok, avail = pcall(G.GetAvailableQuests)
+  if not ok or type(avail) ~= "table" then return end
+  local ids = {}
+  for _, q in ipairs(avail) do if type(q) == "table" and q.questID then ids[#ids + 1] = q.questID end end
+  noteOffers(db, ids)
+end
+
+function H.onGreeting(db)
+  if not (GetNumAvailableQuests and GetAvailableQuestInfo) then return end
+  local ids = {}
+  for i = 1, tonumber(GetNumAvailableQuests()) or 0 do
+    local ok, _, _, _, _, qid = pcall(GetAvailableQuestInfo, i)
+    if not ok or not qid then return end   -- can't tell them all: no look at all
+    ids[#ids + 1] = qid
+  end
+  noteOffers(db, ids)
+end
+
 function H.reset() lastTurnIn = nil end
