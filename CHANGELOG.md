@@ -2,6 +2,9 @@
 
 What changed in the Crewlog app and addon, newest first.
 
+## 0.9.30 — 2026-12-08
+- App and addon: your toon's professions and their ranks travel with each sync.
+
 ## 0.9.29 — 2026-12-08
 - No changes to the app or the addon in this version.
 
