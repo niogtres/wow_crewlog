@@ -138,6 +138,7 @@ local function debug()
   debugEvents = not debugEvents
   say(string.format("this toon: seq %d · waiting for the app: %d event(s), %d harvested quest(s)", rec and rec.seq or 0, evs, harvest))
   say(ns.Live.statusLine())
+  say(C.skillsLine())
   say("event echo " .. onOff(debugEvents) .. " (/cl debug again turns it " .. onOff(not debugEvents) .. ")")
 end
 

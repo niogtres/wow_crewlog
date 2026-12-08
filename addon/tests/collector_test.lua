@@ -237,8 +237,11 @@ do
   -- Professions (retail API): first profession, second none, fishing, cooking; the skill line id comes along.
   local info = { [5] = { "Herbalism", 1, 37, 75, 0, 0, 182 }, [9] = { "Fishing", 1, 12, 75, 0, 0, 356 },
                  [10] = { "Cooking", 1, 1, 75, 0, 0, nil } }
-  GetProfessions = function() return 5, nil, nil, 9, 10 end
+  GetProfessions = function() return nil, nil, nil, nil, nil end
   GetProfessionInfo = function(ix) return unpack(info[ix]) end
+  H.fire("PLAYER_LEAVING_WORLD")
+  check(rec.skills == nil, "skill lines not loaded yet: no 'none' saved")
+  GetProfessions = function() return 5, nil, nil, 9, 10 end
   H.fire("PLAYER_LEAVING_WORLD")
   local sk = rec.skills
   check(sk and sk[182].r == 37 and sk[182].m == 75 and sk[356].r == 12 and sk[185] and sk[185].r == 1,
@@ -246,7 +249,15 @@ do
   GetProfessions = function() error("boom") end
   H.fire("PLAYER_LEAVING_WORLD")
   check(rec.skills == sk, "a failing profession API keeps the last skills")
+  GetProfessions = function() return nil, nil, nil, nil, nil end
+  H.fire("PLAYER_LEAVING_WORLD")
+  check(rec.skills == sk, "an empty answer at a reload keeps the last skills")
+  check(ns.Collector.skillsLine():find("none read"), "debug line: what the game answers")
+  H.fire("SKILL_LINES_CHANGED")
+  check(rec.skills and next(rec.skills) == nil, "the game saying the lines changed: an empty list counts")
   GetProfessions = function() return 5, nil, nil, 9, 10 end
+  H.fire("SKILL_LINES_CHANGED")
+  check(ns.Collector.skillsLine():find("Herbalism 37/75"), "debug line names the professions")
 end
 H.fire("PLAYER_LOGOUT")
 

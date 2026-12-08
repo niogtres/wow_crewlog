@@ -128,9 +128,25 @@ local function readSkills()
   end
   return asked and out or nil
 end
-local function noteSkills(rec)
+-- At login and at a /reload the game often hasn't loaded the skill lines yet and answers "none": only
+-- SKILL_LINES_CHANGED (sent once they're in, and on every change) may save an empty list over a known one.
+local function noteSkills(rec, trustEmpty)
   local ok, skills = pcall(readSkills)
-  if ok and skills then rec.skills = skills end
+  if ok and skills and (next(skills) or trustEmpty) then rec.skills = skills end
+end
+-- For /cl debug: what the game answers right now.
+function C.skillsLine()
+  local ok, skills = pcall(readSkills)
+  if not ok then return "professions: the game's API failed (" .. tostring(skills) .. ")" end
+  if not skills then return "professions: the game offers no profession API" end
+  local names, parts = {}, {}
+  for n, id in pairs(C.SKILL_IDS) do names[id] = n end
+  for id, s in pairs(skills) do parts[#parts + 1] = (names[id] or ("skill " .. id)) .. " " .. tostring(s.r) .. "/" .. tostring(s.m) end
+  table.sort(parts)
+  local nProf = GetProfessions and select("#", GetProfessions()) or -1
+  return "professions: " .. (#parts > 0 and table.concat(parts, ", ") or "none read") ..
+    string.format(" · GetProfessions %s · skill lines %s", nProf >= 0 and (nProf .. " value(s)") or "missing",
+      GetNumSkillLines and tostring(GetNumSkillLines()) or "missing")
 end
 C.readSkills = readSkills
 
@@ -241,4 +257,8 @@ C.handlers = {
     if rec then noteSkills(rec) end
   end,
 }
+C.handlers.SKILL_LINES_CHANGED = function()
+  local rec = guid and S.char(db, guid)
+  if rec then noteSkills(rec, true) end
+end
 C.handlers.UNIT_QUEST_LOG_CHANGED = function(unit) if unit == "player" then C.handlers.QUEST_LOG_UPDATE() end end
