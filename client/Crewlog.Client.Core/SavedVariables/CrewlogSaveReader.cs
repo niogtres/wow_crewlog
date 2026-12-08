@@ -91,7 +91,18 @@ public static class CrewlogSaveReader
             rec["pos"].AsTable()?["map"].AsInt(),
             rec["pos"].AsTable()?["x"].AsNumber(),
             rec["pos"].AsTable()?["y"].AsNumber(),
-            rec["sex"].AsInt());
+            rec["sex"].AsInt(),
+            ReadSkills(rec["skills"].AsTable()));
+    }
+
+    private static List<SkillState>? ReadSkills(LuaTable? t)
+    {
+        if (t is null) return null;
+        var skills = new List<SkillState>();
+        foreach (var (id, v) in t.IntKeyed())
+            if (v.AsTable() is { } s && s["r"].AsInt() is { } rank) skills.Add(new SkillState(id, rank, s["m"].AsInt() ?? 0));
+        skills.Sort((a, b) => a.Id.CompareTo(b.Id));
+        return skills;
     }
 
     private static LogQuest ReadLogQuest(int qid, LuaTable q)

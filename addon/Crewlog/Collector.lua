@@ -97,6 +97,43 @@ local function completedList()
   return U.copySorted(ids)
 end
 
+-- Professions (addon 0.9.30+): skill line id -> { r = rank, m = max }, for the website's profession quests. The ids
+-- are QuestieDB's requiredSkill ones. Nil when the game offers neither API (the website then shows none); an empty
+-- table when the toon has no profession.
+C.SKILL_IDS = {
+  Alchemy = 171, Blacksmithing = 164, Enchanting = 333, Engineering = 202, Herbalism = 182, Leatherworking = 165,
+  Mining = 186, Skinning = 393, Tailoring = 197, Cooking = 185, ["First Aid"] = 129, Fishing = 356,
+}
+local function readSkills()
+  local out, asked = {}, false
+  if GetProfessions and GetProfessionInfo then
+    asked = true
+    local ixs = { GetProfessions() }
+    for i = 1, 6 do
+      local ix = ixs[i]
+      if ix then
+        local name, _, rank, max, _, _, line = GetProfessionInfo(ix)
+        local id = (type(line) == "number" and line > 0 and line) or C.SKILL_IDS[name]
+        if id and rank then out[id] = { r = rank, m = max } end
+      end
+    end
+  end
+  if not next(out) and GetNumSkillLines and GetSkillLineInfo then
+    asked = true
+    for i = 1, GetNumSkillLines() or 0 do
+      local name, header, _, rank, _, _, max = GetSkillLineInfo(i)
+      local id = not header and C.SKILL_IDS[name]
+      if id and rank then out[id] = { r = rank, m = max } end
+    end
+  end
+  return asked and out or nil
+end
+local function noteSkills(rec)
+  local ok, skills = pcall(readSkills)
+  if ok and skills then rec.skills = skills end
+end
+C.readSkills = readSkills
+
 -- PLAYER_LOGIN: refresh the full snapshot for the current character.
 function C.start(theDb)
   db = theDb
@@ -117,6 +154,7 @@ function C.start(theDb)
   rec.completedHash = U.hashIds(rec.completed)
   rec.log = readLog()
   rec.lastSeen = U.now()
+  noteSkills(rec)
   H.reset()
   notePos()
   if C_Timer.NewTicker and not C.posTicker then C.posTicker = C_Timer.NewTicker(C.POS_EVERY, notePos) end
@@ -195,6 +233,10 @@ C.handlers = {
 
   -- One last look when the game saves (a /reload, which is what Sync does, or logging out); if the game can't
   -- say by then, the last position taken stays.
-  PLAYER_LEAVING_WORLD = function() notePos() end,
+  PLAYER_LEAVING_WORLD = function()
+    notePos()
+    local rec = guid and S.char(db, guid)
+    if rec then noteSkills(rec) end
+  end,
 }
 C.handlers.UNIT_QUEST_LOG_CHANGED = function(unit) if unit == "player" then C.handlers.QUEST_LOG_UPDATE() end end

@@ -211,6 +211,23 @@ do
   local p = db.chars[st.guid].pos
   check(p and p.x == 43.2 and p.y == 68.7, "the last position taken stays when the game can't say at save time")
 end
+do
+  local rec = db.chars[st.guid]
+  check(rec.skills == nil, "no profession API in the game: skills stay unknown")
+  -- Professions (retail API): first profession, second none, fishing, cooking; the skill line id comes along.
+  local info = { [5] = { "Herbalism", 1, 37, 75, 0, 0, 182 }, [9] = { "Fishing", 1, 12, 75, 0, 0, 356 },
+                 [10] = { "Cooking", 1, 1, 75, 0, 0, nil } }
+  GetProfessions = function() return 5, nil, nil, 9, 10 end
+  GetProfessionInfo = function(ix) return unpack(info[ix]) end
+  H.fire("PLAYER_LEAVING_WORLD")
+  local sk = rec.skills
+  check(sk and sk[182].r == 37 and sk[182].m == 75 and sk[356].r == 12 and sk[185] and sk[185].r == 1,
+    "professions saved by skill line id (by name when the game gives none)")
+  GetProfessions = function() error("boom") end
+  H.fire("PLAYER_LEAVING_WORLD")
+  check(rec.skills == sk, "a failing profession API keeps the last skills")
+  GetProfessions = function() return 5, nil, nil, 9, 10 end
+end
 H.fire("PLAYER_LOGOUT")
 
 -- Fixtures for the .NET parser (two serializer styles).
