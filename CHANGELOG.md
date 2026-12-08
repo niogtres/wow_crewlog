@@ -2,6 +2,9 @@
 
 What changed in the Crewlog app and addon, newest first.
 
+## 0.9.31 — 2026-12-08
+- App and addon: the quests a quest giver offers your toon travel with each sync, so the website learns what the game really gives each class and race.
+
 ## 0.9.30 — 2026-12-08
 - App and addon: your toon's professions and their ranks travel with each sync.
 
