@@ -2,6 +2,9 @@
 
 What changed in the Crewlog app and addon, newest first.
 
+## 0.9.32 — 2026-12-08
+- Addon: your toon's professions are saved once the game has loaded them, so they reach the website; /cl debug shows the professions the addon reads.
+
 ## 0.9.31 — 2026-12-08
 - App and addon: the quests a quest giver offers your toon travel with each sync, so the website learns what the game really gives each class and race.
 
