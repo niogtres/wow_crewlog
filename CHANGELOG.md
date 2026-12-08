@@ -2,6 +2,9 @@
 
 What changed in the Crewlog app and addon, newest first.
 
+## 0.9.29 — 2026-12-08
+- No changes to the app or the addon in this version.
+
 ## 0.9.28 — 2026-12-07
 - Addon: invites only from people you know lets group invites through while you use the Group Finder (listed there, or applied to a group, and five minutes after).
 
