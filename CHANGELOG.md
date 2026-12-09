@@ -2,6 +2,9 @@
 
 What changed in the Crewlog app and addon, newest first.
 
+## 0.9.34 — 2026-12-09
+- Addon: bag pins (/cl pins, off unless you turn it on): Alt-click an item in your bags to pin it to its slot, and after Clean Up Bags it goes back there.
+
 ## 0.9.33 — 2026-12-09
 - Addon: safer loot rolls (/cl loot, off unless you turn it on): big Greed and Pass buttons under each roll, and Need only while you hold Shift.
 - Addon: the quest tracker can show just the zone you're in (/cl focus): this zone's quests tracked, the rest untracked; /cl autofocus does it each time you come into a zone.
