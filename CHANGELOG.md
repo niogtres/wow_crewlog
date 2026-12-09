@@ -2,6 +2,9 @@
 
 What changed in the Crewlog app and addon, newest first.
 
+## 0.9.35 — 2026-12-09
+- Addon: the hotbar, route and arrow start again (0.9.34 stopped them when bag pins couldn't read the bag window); each feature now starts on its own, so one that breaks leaves the rest working.
+
 ## 0.9.34 — 2026-12-09
 - Addon: bag pins (/cl pins, off unless you turn it on): Alt-click an item in your bags to pin it to its slot, and after Clean Up Bags it goes back there.
 
