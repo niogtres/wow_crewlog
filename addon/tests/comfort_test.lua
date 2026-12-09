@@ -1,4 +1,5 @@
--- Safer loot rolls (big Greed/Pass, Need only with Shift) and quest zone focus (the tracker shows this zone's quests).
+-- Safer loot rolls (big Greed/Pass, Need only with Shift), quest zone focus (the tracker shows this zone's quests) and
+-- bag pins (pinned items go back to their slots after Clean Up Bags).
 -- Run: lua5.1 addon/tests/comfort_test.lua
 local H = dofile("addon/tests/harness.lua")
 local st = H.state
@@ -35,10 +36,67 @@ local onMap = {}
 local getInfo = C_QuestLog.GetInfo
 C_QuestLog.GetInfo = function(i) local info = getInfo(i); if info and onMap[info.questID] == st.map then info.isOnMap = true end return info end
 
-local ns = H.load("Crewlog", { "Util.lua", "Sign.lua", "Store.lua", "Harvest.lua", "Collector.lua", "Live.lua", "Crew.lua", "Next.lua", "Tooltips.lua", "Way.lua", "Vendor.lua", "Givers.lua", "Loot.lua", "Focus.lua", "Invites.lua", "Route.lua", "Arrow.lua", "UI.lua", "Bar.lua", "Core.lua" })
+-- Bags: two bags of 4 slots holding item ids, a cursor (pick up, then put down swaps), and a sort that packs by id.
+local bags = { [0] = {}, [1] = {} }
+local function fill(b0, b1) for s = 1, 4 do bags[0][s] = b0[s] or nil; bags[1][s] = b1[s] or nil end end
+local cursor
+C_Container = {
+  GetContainerNumSlots = function(b) return bags[b] and 4 or 0 end,
+  GetContainerItemID = function(b, s) return bags[b] and bags[b][s] end,
+  GetContainerItemInfo = function(b, s) local id = bags[b] and bags[b][s]; return id and { itemID = id, isLocked = false } end,
+  PickupContainerItem = function(b, s)
+    if cursor then
+      local here = bags[b][s]
+      bags[b][s] = cursor.id
+      if here then bags[cursor.b][cursor.s] = here end
+      cursor = nil
+    elseif bags[b][s] then
+      cursor = { id = bags[b][s], b = b, s = s }
+      bags[b][s] = nil
+    end
+  end,
+  SortBags = function()
+    local all = {}
+    for b = 0, 1 do for s = 1, 4 do if bags[b][s] then all[#all + 1] = bags[b][s] end; bags[b][s] = nil end end
+    table.sort(all)
+    local i = 1
+    for b = 0, 1 do for s = 1, 4 do bags[b][s] = all[i]; i = i + 1 end end
+  end,
+}
+CursorHasItem = function() return cursor ~= nil end
+ClearCursor = function() if cursor then bags[cursor.b][cursor.s] = cursor.id; cursor = nil end end
+C_Item = { GetItemNameByID = function(id) return "Item " .. id end }
+NUM_BAG_SLOTS = 1
+local alt = false
+IsAltKeyDown = function() return alt end
+IsControlKeyDown = function() return false end
+-- The combined bag: one button per slot, with the game's click handler and a texture for our mark.
+local buttons = {}
+for b = 0, 1 do
+  for s = 1, 4 do
+    local btn = { bag = b, slot = s, scripts = {} }
+    function btn:GetBagID() return self.bag end
+    function btn:GetID() return self.slot end
+    function btn:HookScript(n, fn) local o = self.scripts[n]; self.scripts[n] = function(...) if o then o(...) end fn(...) end end
+    function btn:CreateTexture()
+      local t = setmetatable({ shown = false }, { __index = function() return function(self) return self end end })
+      function t:SetShown(v) self.shown = v and true or false end
+      function t:Hide() self.shown = false end
+      btn.mark = t
+      return t
+    end
+    function btn:Click(mouse) if self.scripts.OnClick then self.scripts.OnClick(self, mouse or "LeftButton") end end
+    buttons[b * 4 + s] = btn
+  end
+end
+local bagFrame = CreateFrame("Frame", "ContainerFrameCombinedBags")
+function bagFrame:EnumerateValidItems() local i = 0 return function() i = i + 1; if buttons[i] then return i, buttons[i] end end end
+local function btnAt(b, s) return buttons[b * 4 + s] end
+
+local ns = H.load("Crewlog", { "Util.lua", "Sign.lua", "Store.lua", "Harvest.lua", "Collector.lua", "Live.lua", "Crew.lua", "Next.lua", "Tooltips.lua", "Way.lua", "Vendor.lua", "Givers.lua", "Loot.lua", "Focus.lua", "Pins.lua", "Invites.lua", "Route.lua", "Arrow.lua", "UI.lua", "Bar.lua", "Core.lua" })
 H.fire("ADDON_LOADED", "Crewlog")
 H.fire("PLAYER_LOGIN")
-local L, F = ns.Loot, ns.Focus
+local L, F, P = ns.Loot, ns.Focus, ns.Pins
 local function last() return H.chat[#H.chat] or "" end
 
 -- Loot ------------------------------------------------------------------------------------------
@@ -118,6 +176,65 @@ H.inCombat = false
 H.fire("PLAYER_REGEN_ENABLED")
 H.advance(3)
 check(#watches == 3, "after the fight it catches up")
+
+-- Bag pins -------------------------------------------------------------------------------------
+fill({ 303, nil, 101, 202 }, {})
+check(not P.on(), "bag pins are off to start")
+alt = true
+btnAt(0, 1):Click()
+check(next(P.list()) == nil, "off: Alt-click pins nothing")
+C_Container.SortBags()
+H.advance(2)
+check(bags[0][1] == 101, "off: Clean Up Bags sorts everything")
+
+fill({ 303, nil, 101, 202 }, {})
+SlashCmdList.CREWLOG("pins")
+check(P.on() and last():find("Alt-click", 1, true), "/cl pins turns it on and says how")
+btnAt(0, 1):Click("RightButton")
+check(next(P.list()) == nil, "Alt with the right button: the game's (use the item), not a pin")
+btnAt(0, 1):Click()
+check(P.list()["0:1"] == 303 and last():find("Item 303 is pinned", 1, true), "Alt-click pins the item to its slot")
+check(btnAt(0, 1).mark.shown and not btnAt(0, 3).mark.shown, "the pinned slot shows the mark")
+alt = false
+btnAt(0, 4):Click()
+check(P.list()["0:4"] == nil, "a plain click pins nothing")
+GameTooltip.lines = {}
+GameTooltip:SetBagItem(0, 1)
+check((GameTooltip.lines[1] or ""):find("pinned", 1, true), "the tooltip says it's pinned")
+
+C_Container.SortBags()
+check(bags[0][1] == 101 and bags[0][3] == 303, "the game sorts as usual")
+H.advance(0.3)
+check(bags[0][1] == 101, "not while the bags are still settling")
+H.fire("BAG_UPDATE_DELAYED")
+H.advance(2)
+check(bags[0][1] == 303 and bags[0][2] == 202 and bags[0][3] == 101, "then the pinned item goes back to its slot")
+check(last():find("put 1 pinned item back", 1, true), "and it says so")
+
+-- Two pins, one where the other's item lands.
+alt = true
+btnAt(0, 2):Click()                 -- 202 pinned to 0:2 (already there)
+fill({ 202, 303, nil, 101 }, {})    -- moved around by hand
+btnAt(0, 2):Click()                 -- unpin 0:2 ...
+btnAt(0, 2):Click()                 -- ... and pin 303 there
+alt = false
+check(P.list()["0:1"] == 303 and P.list()["0:2"] == 303, "the same item can be pinned to two slots (two stacks)")
+fill({ 303, 303, 101, 202 }, {})
+C_Container.SortBags()             -- 101, 202, 303, 303
+H.advance(2)
+check(bags[0][1] == 303 and bags[0][2] == 303, "both stacks back in their slots")
+
+H.inCombat = true
+C_Container.SortBags()
+H.advance(2)
+check(bags[0][1] == 101, "in combat: left for later")
+H.inCombat = false
+H.fire("PLAYER_REGEN_ENABLED")
+H.advance(2)
+check(bags[0][1] == 303 and bags[0][2] == 303, "after the fight they go back")
+
+SlashCmdList.CREWLOG("pins")
+check(not P.on() and not btnAt(0, 1).mark.shown and P.list()["0:1"] == 303, "off again: marks gone, pins kept for next time")
 
 print(string.format("%d passed, %d failed", passed, failed))
 if failed > 0 then os.exit(1) end

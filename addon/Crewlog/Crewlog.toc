@@ -24,6 +24,7 @@ Vendor.lua
 Givers.lua
 Loot.lua
 Focus.lua
+Pins.lua
 Invites.lua
 Route.lua
 Route.xml

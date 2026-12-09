@@ -29,7 +29,7 @@ DeclineGroup = function() declined.group = declined.group + 1 end
 DeclineGuild = function() declined.guild = declined.guild + 1 end
 StaticPopup_Hide = function(which) hidden[#hidden + 1] = which end
 
-local ns = H.load("Crewlog", { "Util.lua", "Sign.lua", "Store.lua", "Harvest.lua", "Collector.lua", "Live.lua", "Crew.lua", "Next.lua", "Tooltips.lua", "Way.lua", "Vendor.lua", "Givers.lua", "Loot.lua", "Focus.lua", "Invites.lua", "Route.lua", "Arrow.lua", "UI.lua", "Bar.lua", "Core.lua" })
+local ns = H.load("Crewlog", { "Util.lua", "Sign.lua", "Store.lua", "Harvest.lua", "Collector.lua", "Live.lua", "Crew.lua", "Next.lua", "Tooltips.lua", "Way.lua", "Vendor.lua", "Givers.lua", "Loot.lua", "Focus.lua", "Pins.lua", "Invites.lua", "Route.lua", "Arrow.lua", "UI.lua", "Bar.lua", "Core.lua" })
 Crewlog_Inbox = { journals = { { title = "Tuesday crew", toons = { { guid = "Player-1-CREW", name = "Crewie", quests = {} } } } } }
 H.fire("ADDON_LOADED", "Crewlog")
 H.fire("PLAYER_LOGIN")

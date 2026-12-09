@@ -116,6 +116,8 @@ function UI.MenuItems()
     } },
     { text = "Safer loot rolls", hint = "Big Greed and Pass buttons under each roll; Need only with Shift held",
       isOn = function() return ns.Loot.on() end, run = function() ns.Loot.setOn(not ns.Loot.on()) end },
+    { text = "Bag pins", hint = "Alt-click an item in your bags to pin it to its slot: after Clean Up Bags it goes back there",
+      isOn = function() return ns.Pins.on() end, run = function() ns.Pins.setOn(not ns.Pins.on()) end },
     { text = "Hotbar", hint = "A small bar with Sync now and three buttons you choose (right-click one). Drag it anywhere.",
       isOn = function() return ns.Bar.on() end, run = function() ns.Bar.setOn(not ns.Bar.on()) end },
     { text = "Hide minimap button", hint = "/cl minimap brings it back", run = function() UI.SetMinimapShown(false) end },
