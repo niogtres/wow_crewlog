@@ -22,6 +22,8 @@ Tooltips.lua
 Way.lua
 Vendor.lua
 Givers.lua
+Loot.lua
+Focus.lua
 Invites.lua
 Route.lua
 Route.xml

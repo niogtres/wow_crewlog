@@ -1,0 +1,124 @@
+-- Quest zone focus: the quest tracker shows the quests of the zone you're in and nothing else. Once with
+-- /cl focus (or the compass menu); opt-in, it does it by itself each time you come into another zone.
+-- A quest counts for the zone when the game puts it on the zone's map (isOnMap) or files it under the zone's
+-- header in the quest log.
+local _, ns = ...
+local U = ns.U
+local Focus = {}
+ns.Focus = Focus
+
+local say = U.say
+local ZONE = 3   -- Enum.UIMapType.Zone
+
+local db
+
+--- The zone you're in: its map id and name (a city or a cave counts as the zone above it, unless it's a zone itself).
+function Focus.zone()
+  local M = C_Map
+  if not (M and M.GetBestMapForUnit and M.GetMapInfo) then return nil end
+  local id = M.GetBestMapForUnit("player")
+  local info = id and M.GetMapInfo(id)
+  local seen = 0
+  while info and info.mapType and info.mapType > ZONE and info.parentMapID and info.parentMapID > 0 and seen < 6 do
+    local up = M.GetMapInfo(info.parentMapID)
+    if not up then break end
+    info, seen = up, seen + 1
+  end
+  if info and info.name then return info.mapID or id, info.name end
+  local name = rawget(_G, "GetZoneText") and GetZoneText()
+  return id, (name ~= "" and name) or nil
+end
+
+--- The quests in your log: { id, inZone } in log order, for the zone called zoneName.
+function Focus.questsFor(zoneName)
+  local Q, out, header = C_QuestLog, {}, nil
+  local n = Q.GetNumQuestLogEntries() or 0
+  for i = 1, n do
+    local info = Q.GetInfo(i)
+    if info and info.isHeader then
+      header = info.title
+    elseif info and info.questID and info.questID > 0 and not info.isHidden then
+      out[#out + 1] = { id = info.questID, inZone = info.isOnMap == true or (zoneName ~= nil and header == zoneName) }
+    end
+  end
+  return out
+end
+
+local function watchedSet()
+  local Q, set = C_QuestLog, {}
+  for i = 1, Q.GetNumQuestWatches() or 0 do
+    local id = Q.GetQuestIDForQuestWatchIndex(i)
+    if id then set[id] = true end
+  end
+  return set
+end
+
+--- Tracks this zone's quests and untracks the rest. quiet: only speak when something changed (the automatic run).
+--- Returns how many it now tracks, or nil when it changed nothing.
+function Focus.run(quiet)
+  local Q = C_QuestLog
+  if not (Q and Q.GetNumQuestWatches and Q.GetQuestIDForQuestWatchIndex and Q.AddQuestWatch and Q.RemoveQuestWatch) then
+    if not quiet then say("this game client can't change the quest tracker.") end
+    return nil
+  end
+  if InCombatLockdown and InCombatLockdown() then
+    if not quiet then say("can't change the quest tracker in combat: try again after the fight.") end
+    return nil
+  end
+  local _, zoneName = Focus.zone()
+  local quests = Focus.questsFor(zoneName)
+  local here = 0
+  for _, q in ipairs(quests) do if q.inZone then here = here + 1 end end
+  if here == 0 then
+    if not quiet then say("none of your quests are in " .. (zoneName or "this zone") .. ": the quest tracker stays as it was.") end
+    return nil
+  end
+  local watched, added, removed = watchedSet(), 0, 0
+  for _, q in ipairs(quests) do
+    if q.inZone and not watched[q.id] then Q.AddQuestWatch(q.id); added = added + 1
+    elseif not q.inZone and watched[q.id] then Q.RemoveQuestWatch(q.id); removed = removed + 1 end
+  end
+  if added + removed == 0 then
+    if not quiet then say(string.format("the quest tracker already shows just %s's %d quest%s.", zoneName or "this zone", here, here == 1 and "" or "s")) end
+    return here
+  end
+  if not (quiet and db and db.ui.quiet) then
+    say(string.format("tracking %d quest%s in %s%s.", here, here == 1 and "" or "s", zoneName or "this zone",
+      removed > 0 and string.format(" (%d elsewhere untracked)", removed) or ""))
+  end
+  return here
+end
+
+function Focus.autoOn() return db ~= nil and db.ui.focusZone == true end
+
+function Focus.setAuto(on)
+  db.ui.focusZone = on or nil
+  say(on and "the quest tracker follows you: each zone you come into, it shows that zone's quests (and none from elsewhere)."
+    or "the quest tracker no longer changes as you change zones.")
+  if on then Focus.run(true) end
+end
+
+local pending
+local function later()
+  if pending or not Focus.autoOn() then return end
+  pending = true
+  -- The quest log's map flags catch up a moment after the zone changes.
+  local after = C_Timer and C_Timer.After
+  local function go() pending = nil; if Focus.autoOn() then Focus.run(true) end end
+  if after then after(2, go) else go() end
+end
+
+local handlers = {
+  ZONE_CHANGED_NEW_AREA = later,
+  PLAYER_REGEN_ENABLED = function() if Focus.autoOn() and Focus.owed then Focus.owed = nil; later() end end,
+}
+
+function Focus.Start(database)
+  db = database
+  local f = CreateFrame("Frame")
+  for ev in pairs(handlers) do f:RegisterEvent(ev) end
+  f:SetScript("OnEvent", function(_, ev, ...)
+    if ev == "ZONE_CHANGED_NEW_AREA" and InCombatLockdown and InCombatLockdown() then Focus.owed = true return end
+    handlers[ev](...)
+  end)
+end

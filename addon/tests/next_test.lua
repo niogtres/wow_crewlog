@@ -14,7 +14,7 @@ H.addQuest(789, "Sting of the Scorpid", 3, { { 2, 10, false, "item", "Scorpid Wo
 st.map = 1411 -- Durotar
 CrewlogDB = nil
 
-local ns = H.load("Crewlog", { "Util.lua", "Sign.lua", "Store.lua", "Harvest.lua", "Collector.lua", "Live.lua", "Crew.lua", "Next.lua", "Tooltips.lua", "Way.lua", "Vendor.lua", "Givers.lua", "Invites.lua", "Route.lua", "Arrow.lua", "UI.lua", "Bar.lua", "Core.lua" })
+local ns = H.load("Crewlog", { "Util.lua", "Sign.lua", "Store.lua", "Harvest.lua", "Collector.lua", "Live.lua", "Crew.lua", "Next.lua", "Tooltips.lua", "Way.lua", "Vendor.lua", "Givers.lua", "Loot.lua", "Focus.lua", "Invites.lua", "Route.lua", "Arrow.lua", "UI.lua", "Bar.lua", "Core.lua" })
 H.fire("ADDON_LOADED", "Crewlog")
 H.fire("PLAYER_LOGIN")
 H.advance(1)
@@ -149,7 +149,7 @@ local db = CrewlogDB
 local items = ns.UI.MenuItems()
 local names = {}
 for _, it in ipairs(items) do names[#names + 1] = it.text end
-check(table.concat(names, ",") == "Sync now,Crew window,Next up,Route on map,Crew,At vendors,At quest givers,Invites only from people I know,Hotbar,Hide minimap button", "menu items: " .. table.concat(names, ","))
+check(table.concat(names, ",") == "Sync now,Crew window,Next up,Route on map,Crew,At vendors,At quest givers,Invites only from people I know,Quest tracker: this zone,Safer loot rolls,Hotbar,Hide minimap button", "menu items: " .. table.concat(names, ","))
 local kind, frame = ns.UI.Menu(UIParent)                       -- no MenuUtil in the harness: our own menu
 -- A row of the fallback menu by its label (headings and notes have no item to run).
 local function row(f, text, any)

@@ -23,6 +23,7 @@ jobs:
           lua5.1 addon/tests/vendor_test.lua
           lua5.1 addon/tests/givers_test.lua
           lua5.1 addon/tests/invites_test.lua
+          lua5.1 addon/tests/comfort_test.lua
 
   client:
     name: Windows app

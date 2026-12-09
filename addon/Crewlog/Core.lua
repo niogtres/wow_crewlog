@@ -70,6 +70,8 @@ frame:SetScript("OnEvent", function(_, event, ...)
     ns.Vendor.Start(db)
     ns.Givers.Start(db, C.guid())
     ns.Invites.Start(db)
+    ns.Loot.Start(db)
+    ns.Focus.Start(db)
     ns.Route.Start(db)
     ns.Arrow.Start(db)
     ns.Bar.Start(db)
@@ -101,6 +103,9 @@ local HELP = {
   { "/cl tips", "your crew on quest tooltips, on or off" },
   { "/cl bar", "the Crewlog hotbar: Sync now and three buttons you choose" },
   { "/cl invites", "group and guild invites only from friends, guild, crew and recent whispers" },
+  { "/cl focus", "the quest tracker shows this zone's quests, and none from elsewhere" },
+  { "/cl autofocus", "the same, by itself, each time you come into another zone" },
+  { "/cl loot", "safer loot rolls: big Greed and Pass buttons, Need only with Shift held" },
   { "/cl minimap", "hide or show the minimap button" },
   { "/cl debug", "sync details and an echo of every event" },
 }
@@ -128,6 +133,7 @@ local function status()
   say(string.format("at vendors: sell grey items %s · repair %s · at quest givers: accept %s · turn in %s · quiet %s · crew on quest tooltips %s · hotbar %s · invites only from people you know %s",
     onOff(ns.Vendor.junkOn()), onOff(ns.Vendor.repairOn()), onOff(ns.Givers.acceptOn()), onOff(ns.Givers.turnInOn()), onOff(UI.quietOn()),
     onOff(ns.Tooltips.on()), onOff(ns.Bar.on()), onOff(ns.Invites.on())))
+  say(string.format("safer loot rolls %s · quest tracker follows your zone %s", onOff(ns.Loot.on()), onOff(ns.Focus.autoOn())))
   say("this toon's progress " .. (ns.Live.key() and "may be uploaded by crewmates (allowed on the website)" or "is uploaded only by you"))
 end
 
@@ -156,6 +162,9 @@ local TOGGLES = {
   bar = function() ns.Bar.setOn(not ns.Bar.on()) end,
   invites = function() ns.Invites.setOn(not ns.Invites.on()) end,
   minimap = function() UI.SetMinimapShown(db.ui.hideMinimap == true) end,
+  loot = function() ns.Loot.setOn(not ns.Loot.on()) end,
+  focus = function() ns.Focus.run(false) end,
+  autofocus = function() ns.Focus.setAuto(not ns.Focus.autoOn()) end,
 }
 TOGGLES.colours = TOGGLES.colors
 
