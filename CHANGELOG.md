@@ -2,6 +2,10 @@
 
 What changed in the Crewlog app and addon, newest first.
 
+## 0.9.33 — 2026-12-09
+- Addon: safer loot rolls (/cl loot, off unless you turn it on): big Greed and Pass buttons under each roll, and Need only while you hold Shift.
+- Addon: the quest tracker can show just the zone you're in (/cl focus): this zone's quests tracked, the rest untracked; /cl autofocus does it each time you come into a zone.
+
 ## 0.9.32 — 2026-12-08
 - Addon: your toon's professions are saved once the game has loaded them, so they reach the website; /cl debug shows the professions the addon reads.
 
