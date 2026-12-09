@@ -90,7 +90,8 @@ for b = 0, 1 do
   end
 end
 local bagFrame = CreateFrame("Frame", "ContainerFrameCombinedBags")
-function bagFrame:EnumerateValidItems() local i = 0 return function() i = i + 1; if buttons[i] then return i, buttons[i] end end end
+-- As the game's combined bag does: its button pool enumerates (button, true), not (index, button).
+function bagFrame:EnumerateValidItems() local i = 0 return function() i = i + 1; if buttons[i] then return buttons[i], true end end end
 local function btnAt(b, s) return buttons[b * 4 + s] end
 
 local ns = H.load("Crewlog", { "Util.lua", "Sign.lua", "Store.lua", "Harvest.lua", "Collector.lua", "Live.lua", "Crew.lua", "Next.lua", "Tooltips.lua", "Way.lua", "Vendor.lua", "Givers.lua", "Loot.lua", "Focus.lua", "Pins.lua", "Invites.lua", "Route.lua", "Arrow.lua", "UI.lua", "Bar.lua", "Core.lua" })

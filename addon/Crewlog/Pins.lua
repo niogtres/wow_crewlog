@@ -65,7 +65,11 @@ local function eachButton(fn)
     if not frame or seen[frame] then return end
     seen[frame] = true
     if frame.EnumerateValidItems then
-      for _, b in frame:EnumerateValidItems() do fn(b) end
+      -- A bag window gives (index, button); the combined bag's button pool gives (button, true).
+      for a, b in frame:EnumerateValidItems() do
+        local btn = type(a) == "table" and a or b
+        if type(btn) == "table" then fn(btn) end
+      end
     else
       local name = frame.GetName and frame:GetName()
       if name then
