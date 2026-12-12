@@ -34,7 +34,13 @@ C_QuestLog.AddQuestWatch = function(id) table.insert(watches, 1, id) end
 C_QuestLog.RemoveQuestWatch = function(id) for i, w in ipairs(watches) do if w == id then table.remove(watches, i) return end end end
 local onMap = {}
 local getInfo = C_QuestLog.GetInfo
-C_QuestLog.GetInfo = function(i) local info = getInfo(i); if info and onMap[info.questID] == st.map then info.isOnMap = true end return info end
+C_QuestLog.GetQuestsOnMap = function(m)
+  local out = {}
+  for id, map in pairs(onMap) do if map == m then out[#out + 1] = { questID = id, x = 0.5, y = 0.5 } end end
+  return out
+end
+-- isOnMap follows the world map's last map (here the Barrens), not where you are: focus mustn't go by it.
+C_QuestLog.GetInfo = function(i) local info = getInfo(i); if info and onMap[info.questID] == 1413 then info.isOnMap = true end return info end
 
 -- Bags: two bags of 4 slots holding item ids, a cursor (pick up, then put down swaps), and a sort that packs by id.
 local bags = { [0] = {}, [1] = {} }
@@ -148,6 +154,7 @@ st.log = {
   { header = "Class" }, { id = 4, title = "Call of Fire", objs = {} }, { id = 5, title = "Elsewhere", objs = {} },
 }
 onMap[4] = 1411   -- a class quest whose goal is in Durotar
+onMap[5] = 1413   -- a Barrens quest, on the world map last opened
 watches = { 3, 5, 1 }
 SlashCmdList.CREWLOG("focus")
 local set = {}

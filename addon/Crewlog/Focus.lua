@@ -1,7 +1,7 @@
 -- Quest zone focus: the quest tracker shows the quests of the zone you're in and nothing else. Once with
 -- /cl focus (or the compass menu); opt-in, it does it by itself each time you come into another zone.
--- A quest counts for the zone when the game puts it on the zone's map (isOnMap) or files it under the zone's
--- header in the quest log.
+-- A quest counts for the zone when the game puts it on the zone's map (C_QuestLog.GetQuestsOnMap) or files it under
+-- the zone's header in the quest log. (Not the log's isOnMap: that follows the world map's last map, not where you are.)
 local _, ns = ...
 local U = ns.U
 local Focus = {}
@@ -29,16 +29,34 @@ function Focus.zone()
   return id, (name ~= "" and name) or nil
 end
 
---- The quests in your log: { id, inZone } in log order, for the zone called zoneName.
-function Focus.questsFor(zoneName)
+--- The quests the game shows on these maps (a set of quest ids).
+local function onMaps(...)
+  local Q, set = C_QuestLog, {}
+  if not (Q and Q.GetQuestsOnMap) then return set end
+  for i = 1, select("#", ...) do
+    local map = select(i, ...)
+    local ok, list = pcall(Q.GetQuestsOnMap, map)
+    if map and ok and type(list) == "table" then
+      for _, e in ipairs(list) do
+        local id = type(e) == "table" and (e.questID or e.questId) or e
+        if type(id) == "number" then set[id] = true end
+      end
+    end
+  end
+  return set
+end
+
+--- The quests in your log: { id, inZone } in log order, for the zone called zoneName (its map, and the map you're on).
+function Focus.questsFor(zoneName, ...)
   local Q, out, header = C_QuestLog, {}, nil
+  local mapped = onMaps(...)
   local n = Q.GetNumQuestLogEntries() or 0
   for i = 1, n do
     local info = Q.GetInfo(i)
     if info and info.isHeader then
       header = info.title
     elseif info and info.questID and info.questID > 0 and not info.isHidden then
-      out[#out + 1] = { id = info.questID, inZone = info.isOnMap == true or (zoneName ~= nil and header == zoneName) }
+      out[#out + 1] = { id = info.questID, inZone = mapped[info.questID] == true or (zoneName ~= nil and header == zoneName) }
     end
   end
   return out
@@ -65,8 +83,9 @@ function Focus.run(quiet)
     if not quiet then say("can't change the quest tracker in combat: try again after the fight.") end
     return nil
   end
-  local _, zoneName = Focus.zone()
-  local quests = Focus.questsFor(zoneName)
+  local zoneMap, zoneName = Focus.zone()
+  local best = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
+  local quests = Focus.questsFor(zoneName, zoneMap, best ~= zoneMap and best or nil)
   local here = 0
   for _, q in ipairs(quests) do if q.inZone then here = here + 1 end end
   if here == 0 then
