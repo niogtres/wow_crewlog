@@ -1,4 +1,4 @@
--- Safer loot rolls (big Greed/Pass, Need only with Shift), quest zone focus (the tracker shows this zone's quests) and
+-- Safer loot rolls (our own roll window: big Greed/Pass, Need only with Shift), quest zone focus (the tracker shows this zone's quests) and
 -- bag pins (pinned items go back to their slots after Clean Up Bags).
 -- Run: lua5.1 addon/tests/comfort_test.lua
 local H = dofile("addon/tests/harness.lua")
@@ -9,22 +9,18 @@ local function check(cond, msg)
   if cond then passed = passed + 1 else failed = failed + 1; print("FAIL: " .. msg) end
 end
 
--- The game's roll window: three buttons with real OnClick scripts that record the roll.
-local rolled = {}
-local function gameButton(kind, enabled)
-  local b = { scripts = {}, enabled = enabled ~= false, alpha = 1 }
-  function b:GetScript(n) return self.scripts[n] end
-  function b:SetScript(n, fn) self.scripts[n] = fn end
-  function b:HookScript(n, fn) local o = self.scripts[n]; self.scripts[n] = function(...) if o then o(...) end fn(...) end end
-  function b:IsEnabled() return self.enabled end
-  function b:SetAlpha(a) self.alpha = a end
-  function b:Click() self.scripts.OnClick(self) end
-  b.scripts.OnClick = function() rolled[#rolled + 1] = kind end
-  return b
-end
+-- The game's roll window (hidden while ours is on) and its loot-roll API.
 local win = CreateFrame("Frame", "GroupLootFrame1")
-win.NeedButton, win.GreedButton, win.PassButton = gameButton("need"), gameButton("greed"), gameButton("pass")
-win.HookScript = function(self, n, fn) self.onShow = fn end
+win.shown = false
+function win:Hide() self.shown = false end
+function win:Show() self.shown = true end
+function win:IsShown() return self.shown end
+local rolled = {}
+local items = { [7] = { "icon7", "Sword", 1, 3, false, true, true }, [8] = { "icon8", "Helm", 1, 4, true, false, true } }
+GetLootRollItemInfo = function(id) return unpack(items[id]) end
+GetLootRollTimeLeft = function() return 30000 end
+RollOnLoot = function(id, kind) rolled[#rolled + 1] = { id, kind } end
+local function gameOpens(id) win.rollID = id; win:Show() end
 
 -- The quest tracker.
 local watches = {}
@@ -108,43 +104,46 @@ local function last() return H.chat[#H.chat] or "" end
 
 -- Loot ------------------------------------------------------------------------------------------
 check(not L.on(), "safer loot rolls are off to start")
-H.fire("START_LOOT_ROLL", 1, 60)
-win.NeedButton:Click()
-check(rolled[1] == "need" and win.NeedButton.alpha == 1, "off: Need rolls Need as the game has it")
+gameOpens(7); H.fire("START_LOOT_ROLL", 7, 60000)
+check(win.shown and not L.row(7), "off: the game's own roll window, none of ours")
 
 SlashCmdList.CREWLOG("loot")
 check(L.on() and last():find("Shift", 1, true), "/cl loot turns it on and says how Need works now")
-check(win.NeedButton.alpha < 1, "Need is dimmed")
+gameOpens(8); H.fire("START_LOOT_ROLL", 8, 60000)
+local r = L.row(8)
+check(r and r.rollID == 8, "on: a row in our own roll window")
+check(not win.shown, "and the game's window for that roll is hidden")
+check(r and not r.canNeed and r.canGreed, "what the game allows comes along (no Need on this one)")
+r.need.scripts.OnClick()
+check(#rolled == 0, "no Need when the game allows none")
+r.greed.scripts.OnClick()
+check(rolled[1] and rolled[1][1] == 8 and rolled[1][2] == 2 and not L.row(8), "Greed rolls Greed and the row goes")
+
 rolled = {}
+H.fire("START_LOOT_ROLL", 7, 60000)
+r = L.row(7)
 H.shift = false
-win.NeedButton:Click()
+r.need.scripts.OnClick()
 check(#rolled == 0 and last():find("hold Shift", 1, true), "Need without Shift: no roll, a hint instead")
 H.shift = true
-win.NeedButton:Click()
-check(rolled[1] == "need", "Need with Shift rolls Need")
+r.need.scripts.OnClick()
+check(rolled[1] and rolled[1][2] == 1, "Need with Shift rolls Need")
 H.shift = false
 
--- Our big buttons press the game's own.
 rolled = {}
-check(L.frames()[1] == win, "the game's roll window is found")
-local strip = L.strip(win)
-local sb = strip and { Greed = strip.buttons.GreedButton, Pass = strip.buttons.PassButton } or {}
-check(sb.Greed and sb.Pass, "big Greed and Pass buttons under the roll")
-if sb.Greed then sb.Greed.scripts.OnClick(); sb.Pass.scripts.OnClick() end
-check(rolled[1] == "greed" and rolled[2] == "pass", "they press the game's Greed and Pass")
-rolled = {}
-win.GreedButton.enabled = false
-if sb.Greed then sb.Greed.scripts.OnClick() end
-check(#rolled == 0, "no Greed when the game's Greed can't be pressed")
-win.GreedButton.enabled = true
+H.fire("START_LOOT_ROLL", 7, 60000)
+L.row(7).pass.scripts.OnClick()
+check(rolled[1] and rolled[1][2] == 0 and not L.row(7), "Pass passes")
+H.fire("START_LOOT_ROLL", 8, 60000)
+H.fire("CANCEL_LOOT_ROLL", 8)
+check(not L.row(8), "a roll that ends goes from the window")
 
 local item
 for _, it in ipairs(ns.UI.MenuItems()) do if it.text == "Safer loot rolls" then item = it end end
 check(item and item.isOn(), "the compass menu has Safer loot rolls, ticked")
+gameOpens(7); H.fire("START_LOOT_ROLL", 7, 60000)
 item.run()
-check(not L.on() and win.NeedButton.alpha == 1, "off again from the menu: Need as the game has it")
-win.NeedButton:Click()
-check(rolled[1] == "need", "off: Need rolls without Shift")
+check(not L.on() and not L.row(7) and win.shown, "off again from the menu: an open roll goes back to the game's window")
 
 -- Focus -----------------------------------------------------------------------------------------
 st.map = 1411   -- Durotar
