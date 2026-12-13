@@ -2,6 +2,9 @@
 
 What changed in the Crewlog app and addon, newest first.
 
+## 0.9.37 — 2026-12-13
+- Addon: the quest tracker's zone focus counts only quests pinned on the zone's own map (or filed under the zone in your log); /cl focus why lists which quests count and why.
+
 ## 0.9.36 — 2026-12-12
 - Addon: safer loot rolls have their own roll window: one row per item with big Greed and Pass buttons, and Need only with Shift held (it takes the place of the game's Need/Greed/Pass windows while it's on).
 - Addon: the quest tracker's zone focus goes by the quests on the zone's map, not the world map you last looked at.
