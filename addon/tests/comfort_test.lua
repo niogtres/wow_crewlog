@@ -32,7 +32,9 @@ local onMap = {}
 local getInfo = C_QuestLog.GetInfo
 C_QuestLog.GetQuestsOnMap = function(m)
   local out = {}
-  for id, map in pairs(onMap) do if map == m then out[#out + 1] = { questID = id, x = 0.5, y = 0.5 } end end
+  for id, map in pairs(onMap) do if map == m then out[#out + 1] = { questID = id, mapID = m, x = 0.5, y = 0.5 } end end
+  -- As Forever does: a quest pinned on another map comes along too, with that map's id.
+  if m == 1411 then out[#out + 1] = { questID = 3, mapID = 1412, x = 0.5, y = 0.5 } end
   return out
 end
 -- isOnMap follows the world map's last map (here the Barrens), not where you are: focus mustn't go by it.
@@ -162,6 +164,11 @@ check(set[1] and set[2] and set[4] and not set[3] and not set[5] and #watches ==
 check(last():find("tracking 3 quests in Durotar", 1, true) and last():find("2 elsewhere", 1, true), "focus says what it did")
 F.run(false)
 check(last():find("already", 1, true), "again: nothing to change")
+local n0 = #H.chat
+SlashCmdList.CREWLOG("focus why")
+local said = table.concat(H.chat, " | ", n0 + 1)
+check(said:find("Call of Fire: on map 1411", 1, true) and said:find("Sarkoth: under Durotar", 1, true)
+  and not said:find("Rite of Strength", 1, true), "/cl focus why says which quests count and why")
 st.map = 1456   -- Thunder Bluff: none of these quests
 F.run(false)
 check(#watches == 3 and last():find("none of your quests", 1, true), "no quests here: the tracker stays as it was")

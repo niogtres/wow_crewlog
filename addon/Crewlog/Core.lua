@@ -110,6 +110,7 @@ local HELP = {
   { "/cl bar", "the Crewlog hotbar: Sync now and three buttons you choose" },
   { "/cl invites", "group and guild invites only from friends, guild, crew and recent whispers" },
   { "/cl focus", "the quest tracker shows this zone's quests, and none from elsewhere" },
+  { "/cl focus why", "which of your quests count for this zone, and why" },
   { "/cl autofocus", "the same, by itself, each time you come into another zone" },
   { "/cl loot", "safer loot rolls: big Greed and Pass buttons, Need only with Shift held" },
   { "/cl pins", "bag pins: Alt-click an item in your bags to keep it in its slot through Clean Up Bags" },
@@ -189,6 +190,7 @@ SlashCmdList.CREWLOG = function(msg)
   if msg == "help" or msg == "?" then help() return end
   if msg == "status" then status() return end
   if msg == "debug" then debug() return end
+  if msg == "focus why" then ns.Focus.why() return end
   if TOGGLES[msg] then TOGGLES[msg]() return end
   say("Unknown command: " .. msg:gsub("|", "||") .. ". " .. KEY .. "/cl help|r lists them.")
 end
