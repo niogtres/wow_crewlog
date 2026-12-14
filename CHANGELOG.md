@@ -2,6 +2,9 @@
 
 What changed in the Crewlog app and addon, newest first.
 
+## 0.9.38 — 2026-12-14
+- Addon: the quest tracker's zone focus leaves out a quest the log files under the zone when its work is elsewhere (Deepmoss Spider Eggs under the Barrens, its eggs in Stonetalon); /cl focus why says so.
+
 ## 0.9.37 — 2026-12-13
 - Addon: the quest tracker's zone focus counts only quests pinned on the zone's own map (or filed under the zone in your log); /cl focus why lists which quests count and why.
 
