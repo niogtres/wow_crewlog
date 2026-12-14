@@ -151,6 +151,8 @@ check(not L.on() and not L.row(7) and win.shown, "off again from the menu: an op
 st.map = 1411   -- Durotar
 st.log = {
   { header = "Durotar" }, { id = 1, title = "Sarkoth", objs = {} }, { id = 2, title = "Vile Familiars", objs = {} },
+  -- Filed under Durotar (its quest giver's zone), but its eggs are elsewhere: not pinned on Durotar's map.
+  { id = 6, title = "Spider Eggs", objs = { { 0, 15, false } } },
   { header = "Mulgore" }, { id = 3, title = "Rite of Strength", objs = {} },
   { header = "Class" }, { id = 4, title = "Call of Fire", objs = {} }, { id = 5, title = "Elsewhere", objs = {} },
 }
@@ -169,6 +171,8 @@ SlashCmdList.CREWLOG("focus why")
 local said = table.concat(H.chat, " | ", n0 + 1)
 check(said:find("Call of Fire: on map 1411", 1, true) and said:find("Sarkoth: under Durotar", 1, true)
   and not said:find("Rite of Strength", 1, true), "/cl focus why says which quests count and why")
+check(said:find("not Spider Eggs: under Durotar in the log, but its work isn't on this map", 1, true),
+  "a quest filed under the zone with its work elsewhere doesn't count, and why says so")
 st.map = 1456   -- Thunder Bluff: none of these quests
 F.run(false)
 check(#watches == 3 and last():find("none of your quests", 1, true), "no quests here: the tracker stays as it was")

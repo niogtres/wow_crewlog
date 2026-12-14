@@ -1,7 +1,7 @@
 -- Quest zone focus: the quest tracker shows the quests of the zone you're in and nothing else. Once with
 -- /cl focus (or the compass menu); opt-in, it does it by itself each time you come into another zone.
--- A quest counts for the zone when the game puts it on the zone's map (C_QuestLog.GetQuestsOnMap) or files it under
--- the zone's header in the quest log. (Not the log's isOnMap: that follows the world map's last map, not where you are.)
+-- A quest counts for the zone when the game puts it on the zone's map (C_QuestLog.GetQuestsOnMap), or files it under
+-- the zone's header in the quest log with no work left elsewhere. (Not the log's isOnMap: that follows the world map's last map, not where you are.)
 local _, ns = ...
 local U = ns.U
 local Focus = {}
@@ -49,20 +49,38 @@ local function onMaps(...)
   return set
 end
 
+--- Work left on a quest: an objective not done yet (and it isn't ready to hand in).
+local function workLeft(id)
+  local Q = C_QuestLog
+  if Q.ReadyForTurnIn and Q.ReadyForTurnIn(id) then return false end
+  local objs = Q.GetQuestObjectives and Q.GetQuestObjectives(id)
+  if type(objs) ~= "table" then return false end
+  for _, o in ipairs(objs) do if type(o) == "table" and not o.finished then return true end end
+  return false
+end
+
 --- The quests in your log: { id, title, inZone, why } in log order, for the zone called zoneName (its map, and the
---- map you're on).
+--- map you're on). The log files a quest under its quest giver's zone (Deepmoss Spider Eggs under the Barrens: Mebok
+--- is in Ratchet, the eggs in Stonetalon): under the zone's heading, a quest with work left counts only when the game
+--- also pins it on the zone's map. Handing in, or nothing to do but talk, counts by the heading alone.
 function Focus.questsFor(zoneName, ...)
   local Q, out, header = C_QuestLog, {}, nil
   local mapped = onMaps(...)
+  local canMap = Q.GetQuestsOnMap ~= nil and select("#", ...) > 0
   local n = Q.GetNumQuestLogEntries() or 0
   for i = 1, n do
     local info = Q.GetInfo(i)
     if info and info.isHeader then
       header = info.title
     elseif info and info.questID and info.questID > 0 and not info.isHidden then
-      local why = (zoneName ~= nil and header == zoneName) and ("under " .. header .. " in the log")
-        or (mapped[info.questID] and ("on map " .. mapped[info.questID]))
-      out[#out + 1] = { id = info.questID, title = info.title, inZone = why ~= nil, why = why }
+      local id, why, skip = info.questID, nil, nil
+      if mapped[id] then
+        why = "on map " .. mapped[id]
+      elseif zoneName ~= nil and header == zoneName then
+        if canMap and workLeft(id) then skip = "under " .. header .. " in the log, but its work isn't on this map"
+        else why = "under " .. header .. " in the log" end
+      end
+      out[#out + 1] = { id = id, title = info.title, inZone = why ~= nil, why = why, skip = skip }
     end
   end
   return out
@@ -81,6 +99,9 @@ function Focus.why()
   local any = false
   for _, q in ipairs(quests) do
     if q.inZone then any = true; say("  " .. (q.title or q.id) .. ": " .. q.why) end
+  end
+  for _, q in ipairs(quests) do
+    if q.skip then say("  not " .. (q.title or q.id) .. ": " .. q.skip) end
   end
   if not any then say("  none of your quests.") end
 end
