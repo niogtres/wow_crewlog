@@ -13,7 +13,8 @@ local frame = CreateFrame("Frame")
 frame:RegisterEvent("ADDON_LOADED")
 frame:RegisterEvent("PLAYER_LOGIN")
 frame:RegisterEvent("PLAYER_REGEN_ENABLED")
-for ev in pairs(C.handlers) do frame:RegisterEvent(ev) end
+-- pcall: an event this game build doesn't have (ENCOUNTER_END) is an error to register, and the rest still should be.
+for ev in pairs(C.handlers) do pcall(frame.RegisterEvent, frame, ev) end
 
 local function describe(ev)
   if ev.k == "PROGRESS" then return string.format("%s %d · objective %d: %d/%d", ev.k, ev.q, ev.o, ev.h, ev.n) end

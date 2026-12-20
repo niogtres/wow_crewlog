@@ -1,5 +1,5 @@
 -- Turns quest events into the per-character snapshot + append-only event log (DESIGN §5.1–5.3).
--- Event kinds: ACCEPT, TURNIN, ABANDON, PROGRESS, LEVEL, ZONE.
+-- Event kinds: ACCEPT, TURNIN, ABANDON, PROGRESS, LEVEL, ZONE; INST_IN, INST_OUT, BOSS (dungeon and raid runs).
 local _, ns = ...
 local U, S, H = ns.U, ns.Store, ns.Harvest
 local C = {}
@@ -92,6 +92,30 @@ local function notePos()
 end
 C.notePos = notePos
 
+-- Dungeon and raid runs (0.9.39+): when the toon goes in and comes out, and the bosses killed, for how long a run
+-- takes. INST_IN / INST_OUT: m = the instance's map id, h = group size, n = its max players, l = level. BOSS: m = the
+-- instance, o = encounter id, f = killed (not a wipe), h = group size. The instance the toon is in is kept (rec.inst),
+-- so a reload or logging back in inside goes on with the same run; logged out inside and back in outside, the run
+-- ended when the toon was last seen.
+local function groupSize() return GetNumGroupMembers and GetNumGroupMembers() or 0 end
+local function currentInstance()
+  if not (IsInInstance and GetInstanceInfo) then return nil end
+  local inside, kind = IsInInstance()
+  if not inside or (kind ~= "party" and kind ~= "raid") then return nil end
+  local _, _, _, _, maxPlayers, _, _, id = GetInstanceInfo()
+  return id, maxPlayers
+end
+local function noteInstance(outAt)
+  local rec = guid and S.char(db, guid)
+  if not rec then return end
+  local id, maxPlayers = currentInstance()
+  if id == rec.inst then return end
+  if rec.inst then emit({ k = "INST_OUT", m = rec.inst, h = groupSize(), t = outAt }) end
+  rec.inst = id
+  if id then emit({ k = "INST_IN", m = id, n = maxPlayers, h = groupSize(), l = rec.level }) end
+end
+C.noteInstance = noteInstance
+
 local function completedList()
   local ids = C_QuestLog.GetAllCompletedQuestIDs() or {}
   return U.copySorted(ids)
@@ -169,10 +193,12 @@ function C.start(theDb)
   rec.completed = completedList()
   rec.completedHash = U.hashIds(rec.completed)
   rec.log = readLog()
+  local lastSeen = rec.lastSeen
   rec.lastSeen = U.now()
   noteSkills(rec)
   H.reset()
   notePos()
+  noteInstance(lastSeen)
   if C_Timer.NewTicker and not C.posTicker then C.posTicker = C_Timer.NewTicker(C.POS_EVERY, notePos) end
   return rec
 end
@@ -237,6 +263,14 @@ C.handlers = {
     rec.map = map
     notePos()
     if known then emit({ k = "ZONE", m = map }) end
+  end,
+
+  -- Every loading screen: into or out of a dungeon or raid.
+  PLAYER_ENTERING_WORLD = function() noteInstance() end,
+
+  ENCOUNTER_END = function(encounterId, _, _, size, success)
+    local id = currentInstance()
+    emit({ k = "BOSS", m = id, o = encounterId, f = success == 1 or success == true, h = size or groupSize() })
   end,
 
   QUEST_DETAIL = function(startItemID) H.onDetail(db, startItemID) end,

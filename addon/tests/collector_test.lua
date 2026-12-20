@@ -266,6 +266,37 @@ os.execute("mkdir -p fixtures/generated")
 H.writeSavedVariables("fixtures/generated/CrewlogDB.lua", "CrewlogDB", db, false)
 H.writeSavedVariables("fixtures/generated/CrewlogDB.indexcomments.lua", "CrewlogDB", db, true)
 
+-- Dungeon runs: in, a boss, a reload inside (same run), out; logged out inside and back in outside, the run ended
+-- when the toon was last seen.
+do
+  local inside = nil
+  IsInInstance = function() if inside then return true, "party" end return false, "none" end
+  GetInstanceInfo = function() return "The Deadmines", "party", 1, "Normal", 5, 0, false, inside end
+  H.group.members = { { "Player-1-2", "Mate" } }
+  inside = 36
+  H.fire("PLAYER_ENTERING_WORLD")
+  local ins = eventsOf(db, "INST_IN")
+  check(#ins == 1 and ins[1].m == 36 and ins[1].n == 5 and ins[1].h == 2 and rec.inst == 36, "INST_IN with instance, size, group")
+  H.fire("ENCOUNTER_END", 1144, "Edwin VanCleef", 1, 2, 1)
+  local boss = eventsOf(db, "BOSS")
+  check(#boss == 1 and boss[1].m == 36 and boss[1].o == 1144 and boss[1].f == true and boss[1].h == 2, "BOSS kill recorded")
+  H.fire("PLAYER_ENTERING_WORLD")
+  check(#eventsOf(db, "INST_IN") == 1, "a reload inside goes on with the same run")
+  inside = nil
+  H.fire("PLAYER_ENTERING_WORLD")
+  local outs = eventsOf(db, "INST_OUT")
+  check(#outs == 1 and outs[1].m == 36 and rec.inst == nil, "INST_OUT on the way out")
+  inside = 36
+  H.fire("PLAYER_ENTERING_WORLD")
+  rec.lastSeen = 12345
+  inside = nil
+  ns.Collector.start(db)
+  outs = eventsOf(db, "INST_OUT")
+  check(#outs == 2 and outs[2].t == 12345, "logged out inside, back in outside: out when last seen")
+  H.group.members = {}
+  IsInInstance, GetInstanceInfo = nil, nil
+end
+
 print(string.format("%d passed, %d failed · %d events, seq %d, harvest %d quests",
   passed, failed, #db.events, rec.seq, (function() local n = 0 for _ in pairs(db.harvest.quests) do n = n + 1 end return n end)()))
 if failed > 0 then os.exit(1) end
