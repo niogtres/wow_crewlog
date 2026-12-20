@@ -2,6 +2,9 @@
 
 What changed in the Crewlog app and addon, newest first.
 
+## 0.9.39 — 2026-12-20
+- Addon: notes when you go into and come out of a dungeon or raid, and the bosses killed there, for a later look at how long a run takes. Nothing shows it yet.
+
 ## 0.9.38 — 2026-12-14
 - Addon: the quest tracker's zone focus leaves out a quest the log files under the zone when its work is elsewhere (Deepmoss Spider Eggs under the Barrens, its eggs in Stonetalon); /cl focus why says so.
 
