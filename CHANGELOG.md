@@ -2,6 +2,9 @@
 
 What changed in the Crewlog app and addon, newest first.
 
+## 0.9.41 — 2026-12-30
+- Addon: no more "Crewlog has been blocked from an action only available to the Blizzard UI" window. Dungeon runs now note deaths and kills from your group and from the mobs you see (nameplate or target).
+
 ## 0.9.40 — 2026-12-30
 - App and addon: a fuller log of dungeon and raid runs, for a report after each run later on: who's in the group, what dies, who of you dies, the boss fights, what drops to whom and who rolled what, and the gold and xp you go in and come out with. Nothing shows it yet.
 
