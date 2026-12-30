@@ -290,24 +290,39 @@ do
   grp = eventsOf(db, "GROUP")
   check(#grp == 2 and grp[2].h == 3 and grp[2].d:find("Pug"), "GROUP again when someone joins inside")
 
-  -- the combat log: a mob dies, a friendly one doesn't count, a groupmate dies
-  local cleu
-  CombatLogGetCurrentEventInfo = function() return unpack(cleu) end
-  cleu = { 0, "UNIT_DIED", false, "", "", 0, 0, "Creature-0-5000-36-4242-639-0000ABCDEF", "Defias Pirate", 0x848 }
-  H.fire("COMBAT_LOG_EVENT_UNFILTERED")
-  cleu = { 0, "UNIT_DIED", false, "", "", 0, 0, "Creature-0-5000-36-4242-123-0000000001", "Escort", 0x818 }
-  H.fire("COMBAT_LOG_EVENT_UNFILTERED")
-  cleu = { 0, "SPELL_DAMAGE", false, "", "", 0, 0, "Creature-0-5000-36-4242-639-0000ABCDEF", "Defias Pirate", 0x848 }
-  H.fire("COMBAT_LOG_EVENT_UNFILTERED")
+  -- deaths seen on units: a mob as a nameplate dies (once, however many tokens show it), a friendly one doesn't count,
+  -- a groupmate dies (once until alive again), a stranger doesn't
+  local units, dead, friend = {}, {}, {}
+  local realGuid, realName = UnitGUID, UnitName
+  UnitGUID = function(u) return units[u] and units[u][1] or realGuid(u) end
+  UnitName = function(u) return units[u] and units[u][2] or realName(u) end
+  UnitIsDead = function(u) return dead[UnitGUID(u) or ""] or false end
+  UnitIsFriend = function(_, u) return friend[UnitGUID(u) or ""] or false end
+  units.nameplate1 = { "Creature-0-5000-36-4242-639-0000ABCDEF", "Defias Pirate" }
+  units.target = units.nameplate1
+  units.nameplate2 = { "Creature-0-5000-36-4242-123-0000000001", "Escort" }
+  units.nameplate3 = { "Player-9-9", "Stranger" }
+  friend["Creature-0-5000-36-4242-123-0000000001"] = true
+  H.fire("UNIT_HEALTH", "nameplate1")
+  check(#eventsOf(db, "KILL") == 0, "a mob still alive isn't a kill")
+  dead["Creature-0-5000-36-4242-639-0000ABCDEF"] = true
+  dead["Creature-0-5000-36-4242-123-0000000001"] = true
+  dead["Player-9-9"] = true
+  H.fire("UNIT_HEALTH", "nameplate1"); H.fire("UNIT_HEALTH", "target"); H.fire("UNIT_HEALTH", "nameplate2")
+  H.fire("UNIT_HEALTH", "nameplate3")
   local kills = eventsOf(db, "KILL")
   check(#kills == 1 and kills[1].o == 639 and kills[1].d == "4242-0000ABCDEF~Defias Pirate" and kills[1].m == 36, "KILL: npc id, spawn, name")
-  cleu = { 0, "UNIT_DIED", false, "", "", 0, 0, "Player-1-3", "Pug", 0x514 }
-  H.fire("COMBAT_LOG_EVENT_UNFILTERED")
-  cleu = { 0, "UNIT_DIED", false, "", "", 0, 0, "Player-9-9", "Stranger", 0x548 }
-  H.fire("COMBAT_LOG_EVENT_UNFILTERED")
+  dead["Player-1-3"] = true
+  H.fire("UNIT_HEALTH", "party2"); H.fire("UNIT_FLAGS", "party2")
   local deaths = eventsOf(db, "DEATH")
-  check(#deaths == 1 and deaths[1].d == "Player-1-3~Pug", "DEATH only for the group")
-  CombatLogGetCurrentEventInfo = nil
+  check(#deaths == 1 and deaths[1].d == "Player-1-3~Pug", "DEATH once, only for the group")
+  dead["Player-1-3"] = nil; H.fire("UNIT_HEALTH", "party2")
+  dead["Player-1-3"] = true; H.fire("UNIT_HEALTH", "party2")
+  check(#eventsOf(db, "DEATH") == 2, "dying again after a res is another death")
+  UnitIsDead = function() error("secret value") end
+  H.fire("UNIT_HEALTH", "party1")
+  check(#eventsOf(db, "DEATH") == 2, "a unit the game won't tell about breaks nothing")
+  UnitGUID, UnitName, UnitIsDead, UnitIsFriend = realGuid, realName, nil, nil
 
   -- loot and rolls, read by the game's own strings
   LOOT_ITEM = "%s receives loot: %s."
@@ -340,7 +355,7 @@ do
   check(rolls[5].d == "random~Player-1-3~Pug~42~1~100", "/roll")
   local odd = eventsOf(db, "LOOTMSG")
   check(#odd == 1 and odd[1].d:find("Something new"), "a loot line we can't read is kept")
-  check(ns.Runs.debugLine():find("combat log no"), "debug line says what the game has")
+  check(ns.Runs.debugLine():find("deaths no"), "debug line says what the game has")
 
   H.fire("PLAYER_ENTERING_WORLD")
   check(#eventsOf(db, "INST_IN") == 1, "a reload inside goes on with the same run")

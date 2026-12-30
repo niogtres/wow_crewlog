@@ -77,9 +77,8 @@ function R.noteGroup(force)
   emit({ k = "GROUP", h = #list, d = table.concat(lines, ";") })
 end
 
--- On the way into an instance: the group as it goes in. After a /reload inside the group isn't known yet: the first
--- thing that needs it reads (and logs) it.
-C.onInstance = function() R.noteGroup(true) end
+-- On the way into an instance the group is logged (C.onInstance, below). After a /reload inside it isn't known yet:
+-- the first thing that needs it reads (and logs) it.
 local function knowGroup() if not lastGroup then R.noteGroup() end end
 
 -- The guid of a name in a loot line: "You" lines are the player, others are looked up in the group.
@@ -193,31 +192,60 @@ function R.readRandom(text)
   return { k = "ROLL", d = join("random", whoIs(a[1]), a[1], a[2], a[3], a[4]) }
 end
 
-local function dies(guid, name, flags)
-  local kind = guid:match("^(%a+)%-")
+-- What died, without the combat log: this game build doesn't give addons COMBAT_LOG_EVENT_UNFILTERED, and merely
+-- registering it is an action "only available to the Blizzard UI" (a popup in game). So a death is seen on a unit
+-- the toon can see: a groupmate (party1..4, raid1..40, the player) or a mob as a nameplate, target, focus, mouseover
+-- or a groupmate's target, when its health changes and it's dead. Mobs nobody had a plate or a target on are missed.
+local counted = {}    -- mob guids logged as killed this run
+local groupDead = {}  -- groupmates dead now (a death is logged when one goes from alive to dead)
+
+local function parts(guid)
+  local f = {}
+  for part in guid:gmatch("[^%-]+") do f[#f + 1] = part end
+  return f
+end
+
+function R.checkUnit(u)
+  if not UnitIsDead then return end
+  local g = UnitGUID(u)
+  if not g then return end
+  local kind = g:match("^(%a+)%-")
+  local dead = UnitIsDead(u) and true or false
   if kind == "Player" then
-    local u = byGuid[guid]
-    if not u then return end
-    if UnitIsFeignDeath and UnitIsFeignDeath(u) then return end
-    emit({ k = "DEATH", d = join(guid, name) })
-  elseif kind == "Creature" or kind == "Vehicle" then
-    -- friendly ones (an escort, a summoned helper) aren't kills: the reaction bit 0x10 of the unit's flags
-    if type(flags) == "number" and math.floor(flags / 0x10) % 2 == 1 then return end
-    local f = {}
-    for part in guid:gmatch("[^%-]+") do f[#f + 1] = part end
-    local zone, npc, spawn = f[5], f[6], f[7]
-    emit({ k = "KILL", o = tonumber(npc), d = join((zone or "") .. "-" .. (spawn or ""), name) })
+    if not byGuid[g] then return end
+    local was = groupDead[g]
+    groupDead[g] = dead or nil
+    if dead and not was and not (UnitIsFeignDeath and UnitIsFeignDeath(u)) then
+      emit({ k = "DEATH", d = join(g, UnitName(u)) })
+    end
+  elseif (kind == "Creature" or kind == "Vehicle") and dead and not counted[g] then
+    -- friendly ones (an escort, a summoned helper) aren't kills
+    if UnitIsFriend and UnitIsFriend("player", u) then return end
+    counted[g] = true
+    local f = parts(g)
+    emit({ k = "KILL", o = tonumber(f[6]), d = join((f[5] or "") .. "-" .. (f[7] or ""), UnitName(u)) })
   end
+end
+
+C.onInstance = function()
+  counted, groupDead = {}, {}
+  R.noteGroup(true)
+end
+
+local function onUnit(u)
+  if not C.inst() or type(u) ~= "string" then return end
+  knowGroup()
+  -- pcall: if the game hides a unit's state from addons (a "secret" value), this must not break anything else
+  pcall(R.checkUnit, u)
 end
 
 R.handlers = {
   GROUP_ROSTER_UPDATE = function() if C.inst() then U.debounce("runGroup", R.GROUP_DEBOUNCE, R.noteGroup) end end,
-  COMBAT_LOG_EVENT_UNFILTERED = function()
-    if not C.inst() or not CombatLogGetCurrentEventInfo then return end
-    knowGroup()
-    local _, sub, _, _, _, _, _, dGuid, dName, dFlags = CombatLogGetCurrentEventInfo()
-    if sub == "UNIT_DIED" and dGuid then dies(dGuid, dName, dFlags) end
-  end,
+  UNIT_HEALTH = onUnit,
+  UNIT_FLAGS = onUnit,
+  PLAYER_DEAD = function() onUnit("player") end,
+  PLAYER_ALIVE = function() onUnit("player") end,
+  PLAYER_UNGHOST = function() onUnit("player") end,
   START_LOOT_ROLL = function(rollID)
     if not C.inst() then return end
     local link = GetLootRollItemLink and GetLootRollItemLink(rollID)
@@ -242,7 +270,7 @@ for ev, fn in pairs(R.handlers) do C.handlers[ev] = fn end
 --- For /cl debug: which of the run report's sources this game build has.
 function R.debugLine()
   local have = function(v) return v and "yes" or "no" end
-  return string.format("run log: combat log %s · loot lines %d/%d · rolls %s · /roll %s",
-    have(CombatLogGetCurrentEventInfo), #lines(), #R.LINES, have(GetLootRollItemLink),
+  return string.format("run log: deaths %s · loot lines %d/%d · rolls %s · /roll %s",
+    have(UnitIsDead), #lines(), #R.LINES, have(GetLootRollItemLink),
     have(rawget(_G, "RANDOM_ROLL_RESULT")))
 end
