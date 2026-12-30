@@ -2,6 +2,9 @@
 
 What changed in the Crewlog app and addon, newest first.
 
+## 0.9.42 — 2026-12-30
+- Addon: going into a dungeon or raid with enemy nameplates off, one line in chat reminds you to turn them on (V), so the run log sees what you kill. `/cl plates` turns the reminder off.
+
 ## 0.9.41 — 2026-12-30
 - Addon: no more "Crewlog has been blocked from an action only available to the Blizzard UI" window. Dungeon runs now note deaths and kills from your group and from the mobs you see (nameplate or target).
 
