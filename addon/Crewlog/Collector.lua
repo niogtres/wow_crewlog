@@ -1,5 +1,6 @@
 -- Turns quest events into the per-character snapshot + append-only event log (DESIGN §5.1–5.3).
--- Event kinds: ACCEPT, TURNIN, ABANDON, PROGRESS, LEVEL, ZONE; INST_IN, INST_OUT, BOSS (dungeon and raid runs).
+-- Event kinds: ACCEPT, TURNIN, ABANDON, PROGRESS, LEVEL, ZONE; INST_IN, INST_OUT, PULL, BOSS (dungeon and raid runs; the
+-- rest of a run's report, Runs.lua).
 local _, ns = ...
 local U, S, H = ns.U, ns.Store, ns.Harvest
 local C = {}
@@ -105,14 +106,25 @@ local function currentInstance()
   local _, _, _, _, maxPlayers, _, _, id = GetInstanceInfo()
   return id, maxPlayers
 end
+-- 0.9.40+: d = "money~xp" (copper and xp into the level) on the way in and out, for what a run brought in; left out
+-- for an out at a later login (lastSeen), when the money then isn't the money at the way out.
+local function purse()
+  local money = GetMoney and GetMoney() or nil
+  local xp = UnitXP and UnitXP("player") or nil
+  if not money and not xp then return nil end
+  return tostring(money or "") .. "~" .. tostring(xp or "")
+end
 local function noteInstance(outAt)
   local rec = guid and S.char(db, guid)
   if not rec then return end
   local id, maxPlayers = currentInstance()
   if id == rec.inst then return end
-  if rec.inst then emit({ k = "INST_OUT", m = rec.inst, h = groupSize(), t = outAt }) end
+  if rec.inst then emit({ k = "INST_OUT", m = rec.inst, h = groupSize(), t = outAt, d = not outAt and purse() or nil }) end
   rec.inst = id
-  if id then emit({ k = "INST_IN", m = id, n = maxPlayers, h = groupSize(), l = rec.level }) end
+  if id then
+    emit({ k = "INST_IN", m = id, n = maxPlayers, h = groupSize(), l = rec.level, d = purse() })
+    if C.onInstance then C.onInstance(id) end
+  end
 end
 C.noteInstance = noteInstance
 
@@ -204,6 +216,9 @@ function C.start(theDb)
 end
 
 function C.guid() return guid end
+C.emit = function(ev) return emit(ev) end
+--- The dungeon or raid the toon is in (its map id), or nil.
+function C.inst() local rec = guid and db and S.char(db, guid) return rec and rec.inst end
 
 C.handlers = {
   QUEST_ACCEPTED = function(qid)
@@ -268,9 +283,13 @@ C.handlers = {
   -- Every loading screen: into or out of a dungeon or raid.
   PLAYER_ENTERING_WORLD = function() noteInstance() end,
 
-  ENCOUNTER_END = function(encounterId, _, _, size, success)
+  -- d = the boss's name (0.9.40+). PULL: the fight began, for how long each took.
+  ENCOUNTER_START = function(encounterId, name, _, size)
+    emit({ k = "PULL", m = currentInstance(), o = encounterId, h = size or groupSize(), d = name })
+  end,
+  ENCOUNTER_END = function(encounterId, name, _, size, success)
     local id = currentInstance()
-    emit({ k = "BOSS", m = id, o = encounterId, f = success == 1 or success == true, h = size or groupSize() })
+    emit({ k = "BOSS", m = id, o = encounterId, f = success == 1 or success == true, h = size or groupSize(), d = name })
   end,
 
   QUEST_DETAIL = function(startItemID) H.onDetail(db, startItemID) end,

@@ -33,7 +33,7 @@ CrewlogDB = {
   harvest = { quests = { [4641] = { t = st.time - 800, title = "old" }, [788] = { t = st.time - 100, title = "kept" } } },
 }
 
-local ns = H.load("Crewlog", { "Util.lua", "Sign.lua", "Store.lua", "Harvest.lua", "Collector.lua", "Live.lua", "Crew.lua", "Next.lua", "Tooltips.lua", "Way.lua", "Vendor.lua", "Givers.lua", "Loot.lua", "Focus.lua", "Pins.lua", "Invites.lua", "Route.lua", "Arrow.lua", "UI.lua", "Bar.lua", "Core.lua" })
+local ns = H.load("Crewlog", { "Util.lua", "Sign.lua", "Store.lua", "Harvest.lua", "Collector.lua", "Runs.lua", "Live.lua", "Crew.lua", "Next.lua", "Tooltips.lua", "Way.lua", "Vendor.lua", "Givers.lua", "Loot.lua", "Focus.lua", "Pins.lua", "Invites.lua", "Route.lua", "Arrow.lua", "UI.lua", "Bar.lua", "Core.lua" })
 H.fire("ADDON_LOADED", "Crewlog")
 H.fire("PLAYER_LOGIN")
 local db = CrewlogDB
@@ -280,6 +280,68 @@ do
   H.fire("ENCOUNTER_END", 1144, "Edwin VanCleef", 1, 2, 1)
   local boss = eventsOf(db, "BOSS")
   check(#boss == 1 and boss[1].m == 36 and boss[1].o == 1144 and boss[1].f == true and boss[1].h == 2, "BOSS kill recorded")
+  check(boss[1].d == "Edwin VanCleef", "BOSS carries the boss's name")
+  local grp = eventsOf(db, "GROUP")
+  check(#grp == 1 and grp[1].h == 2 and grp[1].m == 36 and grp[1].d:find("Player%-1%-2~Mate~ROGUE"), "GROUP on the way in")
+  H.fire("GROUP_ROSTER_UPDATE"); H.advance(3)
+  check(#eventsOf(db, "GROUP") == 1, "the same group isn't logged again")
+  H.group.members = { { "Player-1-2", "Mate" }, { "Player-1-3", "Pug" } }
+  H.fire("GROUP_ROSTER_UPDATE"); H.advance(3)
+  grp = eventsOf(db, "GROUP")
+  check(#grp == 2 and grp[2].h == 3 and grp[2].d:find("Pug"), "GROUP again when someone joins inside")
+
+  -- the combat log: a mob dies, a friendly one doesn't count, a groupmate dies
+  local cleu
+  CombatLogGetCurrentEventInfo = function() return unpack(cleu) end
+  cleu = { 0, "UNIT_DIED", false, "", "", 0, 0, "Creature-0-5000-36-4242-639-0000ABCDEF", "Defias Pirate", 0x848 }
+  H.fire("COMBAT_LOG_EVENT_UNFILTERED")
+  cleu = { 0, "UNIT_DIED", false, "", "", 0, 0, "Creature-0-5000-36-4242-123-0000000001", "Escort", 0x818 }
+  H.fire("COMBAT_LOG_EVENT_UNFILTERED")
+  cleu = { 0, "SPELL_DAMAGE", false, "", "", 0, 0, "Creature-0-5000-36-4242-639-0000ABCDEF", "Defias Pirate", 0x848 }
+  H.fire("COMBAT_LOG_EVENT_UNFILTERED")
+  local kills = eventsOf(db, "KILL")
+  check(#kills == 1 and kills[1].o == 639 and kills[1].d == "4242-0000ABCDEF~Defias Pirate" and kills[1].m == 36, "KILL: npc id, spawn, name")
+  cleu = { 0, "UNIT_DIED", false, "", "", 0, 0, "Player-1-3", "Pug", 0x514 }
+  H.fire("COMBAT_LOG_EVENT_UNFILTERED")
+  cleu = { 0, "UNIT_DIED", false, "", "", 0, 0, "Player-9-9", "Stranger", 0x548 }
+  H.fire("COMBAT_LOG_EVENT_UNFILTERED")
+  local deaths = eventsOf(db, "DEATH")
+  check(#deaths == 1 and deaths[1].d == "Player-1-3~Pug", "DEATH only for the group")
+  CombatLogGetCurrentEventInfo = nil
+
+  -- loot and rolls, read by the game's own strings
+  LOOT_ITEM = "%s receives loot: %s."
+  LOOT_ITEM_MULTIPLE = "%s receives loot: %sx%d."
+  LOOT_ITEM_SELF = "You receive loot: %s."
+  LOOT_ITEM_SELF_MULTIPLE = "You receive loot: %sx%d."
+  LOOT_ROLL_ROLLED_NEED = "Need Roll - %d for %s by %s"
+  LOOT_ROLL_GREED = "%s has selected Greed for: %s"
+  LOOT_ROLL_WON = "%s won: %s"
+  LOOT_ROLL_YOU_WON = "You won: %s"
+  LOOT_ROLL_PASSED_SELF = "You passed on: %s"
+  RANDOM_ROLL_RESULT = "%s rolls %d (%d-%d)"
+  local link = "|cff0070dd|Hitem:5191:0:0:0|h[Cruel Barb]|h|r"
+  H.fire("CHAT_MSG_LOOT", "Pug receives loot: " .. link .. ".")
+  H.fire("CHAT_MSG_LOOT", "You receive loot: |cff9d9d9d|Hitem:2589:0|h[Linen Cloth]|h|rx3.")
+  H.fire("CHAT_MSG_LOOT", "Need Roll - 87 for " .. link .. " by Mate")
+  H.fire("CHAT_MSG_LOOT", "Mate has selected Greed for: " .. link)
+  H.fire("CHAT_MSG_LOOT", "You passed on: " .. link)
+  H.fire("CHAT_MSG_LOOT", "Mate won: " .. link)
+  H.fire("CHAT_MSG_LOOT", "Something new happened to " .. link)
+  H.fire("CHAT_MSG_SYSTEM", "Pug rolls 42 (1-100)")
+  local loot = eventsOf(db, "LOOT")
+  check(#loot == 2 and loot[1].o == 5191 and loot[1].h == 1 and loot[1].d == "Player-1-3~Pug~Cruel Barb~3", "LOOT: who, item, quality")
+  check(loot[2].o == 2589 and loot[2].h == 3 and loot[2].d == "Player-6949-0A1B2C3D~Zarnokk~Linen Cloth~0", "LOOT: own, with a count")
+  local rolls = eventsOf(db, "ROLL")
+  check(#rolls == 5, "five roll lines")
+  check(rolls[1].d == "rneed~Player-1-2~Mate~87" and rolls[1].o == 5191, "rolled need with the number")
+  check(rolls[2].d == "greed~Player-1-2~Mate~" and rolls[3].d == "pass~Player-6949-0A1B2C3D~Zarnokk~", "selected greed, own pass")
+  check(rolls[4].d == "won~Player-1-2~Mate~", "who won")
+  check(rolls[5].d == "random~Player-1-3~Pug~42~1~100", "/roll")
+  local odd = eventsOf(db, "LOOTMSG")
+  check(#odd == 1 and odd[1].d:find("Something new"), "a loot line we can't read is kept")
+  check(ns.Runs.debugLine():find("combat log no"), "debug line says what the game has")
+
   H.fire("PLAYER_ENTERING_WORLD")
   check(#eventsOf(db, "INST_IN") == 1, "a reload inside goes on with the same run")
   inside = nil

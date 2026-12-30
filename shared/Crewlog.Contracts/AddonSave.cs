@@ -96,7 +96,8 @@ public sealed record QuestEvent(
     bool? Finished = null,
     int? Xp = null,
     int? Level = null,
-    int? MapId = null);
+    int? MapId = null,
+    string? Data = null);
 
 /// <summary>Where a quest starts or ends: exactly one of NPC, object or item, plus the player's position when seen.</summary>
 public sealed record QuestSource(int? NpcId, int? ObjectId, int? ItemId, int? MapId, double? X, double? Y);

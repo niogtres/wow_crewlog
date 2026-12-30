@@ -150,7 +150,8 @@ public static class CrewlogSaveReader
             Finished: ev["f"].AsBoolean(),
             Xp: ev["x"].AsInt(),
             Level: ev["l"].AsInt(),
-            MapId: ev["m"].AsInt());
+            MapId: ev["m"].AsInt(),
+            Data: ev["d"].AsString());
     }
 
     public static QuestEventKind KindOf(string raw) => raw switch
