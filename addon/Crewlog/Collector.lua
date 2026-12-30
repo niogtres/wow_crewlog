@@ -217,6 +217,7 @@ end
 
 function C.guid() return guid end
 C.emit = function(ev) return emit(ev) end
+function C.db() return db end
 --- The dungeon or raid the toon is in (its map id), or nil.
 function C.inst() local rec = guid and db and S.char(db, guid) return rec and rec.inst end
 

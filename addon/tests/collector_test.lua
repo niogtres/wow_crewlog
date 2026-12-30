@@ -281,6 +281,21 @@ do
   local boss = eventsOf(db, "BOSS")
   check(#boss == 1 and boss[1].m == 36 and boss[1].o == 1144 and boss[1].f == true and boss[1].h == 2, "BOSS kill recorded")
   check(boss[1].d == "Edwin VanCleef", "BOSS carries the boss's name")
+  local function chatHas(t) for _, m in ipairs(H.chat) do if m:find(t, 1, true) then return true end end return false end
+  check(not chatHas("enemy nameplates are off"), "no reminder before the game has settled")
+  local cvars = { nameplateShowEnemies = "0" }
+  GetCVar = function(k) return cvars[k] end
+  H.advance(4)
+  check(chatHas("enemy nameplates are off"), "reminder when enemy nameplates are off")
+  local function reminders() local n = 0 for _, m in ipairs(H.chat) do if m:find("so the run log sees", 1, true) then n = n + 1 end end return n end
+  SlashCmdList.CREWLOG("plates")
+  check(db.ui.noPlateHint == true and not ns.Runs.hintOn(), "/cl plates turns the reminder off")
+  SlashCmdList.CREWLOG("plates")
+  check(db.ui.noPlateHint == nil, "and on again")
+  cvars.nameplateShowEnemies = "1"
+  check(ns.Runs.platesOn() == true, "nameplates on read from the game's setting")
+  GetCVar = nil
+  check(ns.Runs.platesOn() == nil and reminders() == 1, "no setting to read: no reminder")
   local grp = eventsOf(db, "GROUP")
   check(#grp == 1 and grp[1].h == 2 and grp[1].m == 36 and grp[1].d:find("Player%-1%-2~Mate~ROGUE"), "GROUP on the way in")
   H.fire("GROUP_ROSTER_UPDATE"); H.advance(3)

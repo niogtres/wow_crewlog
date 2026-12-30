@@ -227,9 +227,33 @@ function R.checkUnit(u)
   end
 end
 
+-- Kills are only seen on mobs with a nameplate or a target, so on the way into a dungeon or raid with enemy nameplates
+-- off, one line says so (the game's setting is only read, never changed). /cl plates stops the line.
+R.PLATE_HINT_DELAY = 3
+function R.platesOn()
+  local get = (C_CVar and C_CVar.GetCVar) or GetCVar
+  if not get then return nil end
+  local ok, v = pcall(get, "nameplateShowEnemies")
+  if not ok or v == nil then return nil end
+  return v == "1" or v == true
+end
+function R.hintOn() local db = C.db() return not (db and db.ui and db.ui.noPlateHint) end
+function R.setHint(on)
+  local db = C.db()
+  db.ui.noPlateHint = not on or nil
+  U.say(on and "in dungeons and raids Crewlog reminds you when enemy nameplates are off."
+    or "no more reminders about enemy nameplates (/cl plates turns them back on).")
+end
+local function plateHint()
+  if C.inst() and R.hintOn() and R.platesOn() == false then
+    U.say("enemy nameplates are off: turn them on (V) so the run log sees what you kill. |cffF2C25B/cl plates|r stops this reminder.")
+  end
+end
+
 C.onInstance = function()
   counted, groupDead = {}, {}
   R.noteGroup(true)
+  C_Timer.After(R.PLATE_HINT_DELAY, plateHint)
 end
 
 local function onUnit(u)

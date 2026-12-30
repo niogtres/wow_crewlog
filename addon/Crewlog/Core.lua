@@ -115,6 +115,7 @@ local HELP = {
   { "/cl autofocus", "the same, by itself, each time you come into another zone" },
   { "/cl loot", "safer loot rolls: big Greed and Pass buttons, Need only with Shift held" },
   { "/cl pins", "bag pins: Alt-click an item in your bags to keep it in its slot through Clean Up Bags" },
+  { "/cl plates", "a reminder in dungeons when enemy nameplates are off (the run log sees kills on them), on or off" },
   { "/cl minimap", "hide or show the minimap button" },
   { "/cl debug", "sync details and an echo of every event" },
 }
@@ -176,6 +177,7 @@ local TOGGLES = {
   focus = function() ns.Focus.run(false) end,
   autofocus = function() ns.Focus.setAuto(not ns.Focus.autoOn()) end,
   pins = function() ns.Pins.setOn(not ns.Pins.on()) end,
+  plates = function() ns.Runs.setHint(not ns.Runs.hintOn()) end,
 }
 TOGGLES.colours = TOGGLES.colors
 
