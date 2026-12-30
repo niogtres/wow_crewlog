@@ -2,6 +2,9 @@
 
 What changed in the Crewlog app and addon, newest first.
 
+## 0.9.40 — 2026-12-30
+- App and addon: a fuller log of dungeon and raid runs, for a report after each run later on: who's in the group, what dies, who of you dies, the boss fights, what drops to whom and who rolled what, and the gold and xp you go in and come out with. Nothing shows it yet.
+
 ## 0.9.39 — 2026-12-20
 - Addon: notes when you go into and come out of a dungeon or raid, and the bosses killed there, for a later look at how long a run takes. Nothing shows it yet.
 
