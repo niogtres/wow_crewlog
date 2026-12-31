@@ -71,6 +71,7 @@ frame:SetScript("OnEvent", function(_, event, ...)
       local ok, err = pcall(fn, ...)
       if not ok then local handler = geterrorhandler and geterrorhandler(); if handler then handler(err) else say(tostring(err)) end end
     end
+    start(ns.Guides.note)
     start(ns.Tooltips.Start, C.guid, db)
     start(ns.Way.Start)
     start(ns.Vendor.Start, db)
@@ -156,6 +157,7 @@ local function debug()
   say(ns.Live.statusLine())
   say(C.skillsLine())
   say(ns.Runs.debugLine())
+  say(ns.Guides.debugLine())
   say("event echo " .. onOff(debugEvents) .. " (/cl debug again turns it " .. onOff(not debugEvents) .. ")")
 end
 

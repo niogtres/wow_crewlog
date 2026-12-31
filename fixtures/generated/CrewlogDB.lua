@@ -12,6 +12,12 @@ CrewlogDB = {
 			},
 			["completedHash"] = "0010a867",
 			["faction"] = "Horde",
+			["items"] = {
+				[6256] = 1,
+				[6532] = 15,
+				[8932] = 20,
+				[12207] = 12,
+			},
 			["lastSeen"] = 1795450008,
 			["level"] = 2,
 			["log"] = {
@@ -26,6 +32,11 @@ CrewlogDB = {
 			["race"] = "Troll",
 			["raceId"] = 8,
 			["realmId"] = 6949,
+			["recipes"] = {
+				2538,
+				2540,
+				7751,
+			},
 			["seq"] = 11,
 			["sex"] = 3,
 			["skills"] = {
@@ -41,6 +52,10 @@ CrewlogDB = {
 					["m"] = 75,
 					["r"] = 12,
 				},
+			},
+			["tradeRecipes"] = {
+				[2538] = true,
+				[2540] = true,
 			},
 		},
 	},

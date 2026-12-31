@@ -33,6 +33,8 @@ public class CrewlogSaveReaderTests
         Assert.Equal((1411, 43.2, 68.7), (c.PosMapId, c.PosX, c.PosY)); // where the toon stood at the last save (route map)
         Assert.Equal(3, c.Sex);                                         // female: her portrait on the website
         Assert.Equal([new SkillState(182, 37, 75), new SkillState(185, 1, 75), new SkillState(356, 12, 75)], c.Skills!); // professions
+        Assert.Equal([2538, 2540, 7751], c.Recipes!);                                             // recipes known (guides)
+        Assert.Equal(new Dictionary<int, int> { [6256] = 1, [6532] = 15, [8932] = 20, [12207] = 12 }, c.Items!);
         Assert.Equal(11, c.Seq);
         Assert.Equal([788, 3911, 4641], c.Completed);
         Assert.Empty(c.Log);

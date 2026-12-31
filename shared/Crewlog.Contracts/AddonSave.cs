@@ -40,7 +40,9 @@ public sealed record RelayedSnapshot(string Guid, string Signed, string Signatur
 /// <summary>A character's current state. Identity is the player GUID (Forever returns an empty realm name).
 /// Pos* (addon 0.8.6+): where the toon stood when the game last saved, zone map id and 0–100 coordinates.
 /// Sex (addon 0.8.14+): the game's UnitSex, 2 male and 3 female, for the toon's portrait.
-/// Skills (addon 0.9.30+): the toon's professions; null when the addon couldn't tell (older addons), empty when it has none.</summary>
+/// Skills (addon 0.9.30+): the toon's professions; null when the addon couldn't tell (older addons), empty when it has none.
+/// Recipes (addon 0.9.43+): profession recipes the toon knows, by spell id; null from older addons.
+/// Items (addon 0.9.43+): how many the toon has of the items guides ask for (bags, bank, worn), by item id.</summary>
 public sealed record CharacterSnapshot(
     string Guid,
     string? Name,
@@ -61,7 +63,9 @@ public sealed record CharacterSnapshot(
     double? PosX = null,
     double? PosY = null,
     int? Sex = null,
-    IReadOnlyList<SkillState>? Skills = null);
+    IReadOnlyList<SkillState>? Skills = null,
+    IReadOnlyList<int>? Recipes = null,
+    IReadOnlyDictionary<int, int>? Items = null);
 
 /// <summary>A profession: QuestieDB's skill line id (356 Fishing, 185 Cooking…), current rank and the rank cap.</summary>
 public sealed record SkillState(int Id, int Rank, int Max);

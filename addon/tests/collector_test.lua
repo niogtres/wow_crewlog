@@ -33,7 +33,7 @@ CrewlogDB = {
   harvest = { quests = { [4641] = { t = st.time - 800, title = "old" }, [788] = { t = st.time - 100, title = "kept" } } },
 }
 
-local ns = H.load("Crewlog", { "Util.lua", "Sign.lua", "Store.lua", "Harvest.lua", "Collector.lua", "Runs.lua", "Live.lua", "Crew.lua", "Next.lua", "Tooltips.lua", "Way.lua", "Vendor.lua", "Givers.lua", "Loot.lua", "Focus.lua", "Pins.lua", "Invites.lua", "Route.lua", "Arrow.lua", "UI.lua", "Bar.lua", "Core.lua" })
+local ns = H.load("Crewlog", { "Util.lua", "Sign.lua", "Store.lua", "Harvest.lua", "Collector.lua", "Runs.lua", "GuideData.lua", "Guides.lua", "Live.lua", "Crew.lua", "Next.lua", "Tooltips.lua", "Way.lua", "Vendor.lua", "Givers.lua", "Loot.lua", "Focus.lua", "Pins.lua", "Invites.lua", "Route.lua", "Arrow.lua", "UI.lua", "Bar.lua", "Core.lua" })
 H.fire("ADDON_LOADED", "Crewlog")
 H.fire("PLAYER_LOGIN")
 local db = CrewlogDB
@@ -260,6 +260,32 @@ do
   check(ns.Collector.skillsLine():find("Herbalism 37/75"), "debug line names the professions")
 end
 H.fire("PLAYER_LOGOUT")
+
+-- Guides (0.9.43+): known recipes (asked of the game, and read from the profession window) and the guide items with you.
+do
+  local known = { [7751] = true }
+  IsPlayerSpell = function(id) return known[id] == true end
+  local bags = { [6256] = 0, [6532] = 15, [8932] = 20 }
+  GetItemCount = function(id) return bags[id] or 0 end
+  IsEquippedItem = function(id) return id == 6256 end
+  ns.Guides.note()
+  check(rec.recipes and #rec.recipes == 1 and rec.recipes[1] == 7751, "a guide recipe the game says the toon knows")
+  check(rec.items[6256] == 1 and rec.items[6532] == 15 and rec.items[8932] == 20 and rec.items[12207] == nil, "guide items: worn pole, baubles, cheese")
+  C_TradeSkillUI = {
+    GetAllRecipeIDs = function() return { 2538, 2540, 9999 } end,
+    GetRecipeInfo = function(id) return { learned = id ~= 9999 } end,
+  }
+  H.fire("TRADE_SKILL_SHOW"); H.advance(2)
+  check(#rec.recipes == 3 and rec.recipes[1] == 2538 and rec.recipes[3] == 7751, "the profession window adds what it lists as learned")
+  C_TradeSkillUI = nil
+  H.fire("LEARNED_SPELL_IN_TAB"); H.advance(2)
+  check(#rec.recipes == 3, "recipes seen in the window are kept after it closes")
+  bags[12207] = 12
+  H.fire("BAG_UPDATE_DELAYED"); H.advance(3)
+  check(rec.items[12207] == 12, "bags changing counts again")
+  check(ns.Guides.debugLine():find("3 recipe"), "debug line")
+  IsPlayerSpell, GetItemCount, IsEquippedItem = nil, nil, nil
+end
 
 -- Fixtures for the .NET parser (two serializer styles).
 os.execute("mkdir -p fixtures/generated")

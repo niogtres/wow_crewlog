@@ -107,7 +107,27 @@ public static class CrewlogSaveReader
             rec["pos"].AsTable()?["x"].AsNumber(),
             rec["pos"].AsTable()?["y"].AsNumber(),
             rec["sex"].AsInt(),
-            ReadSkills(rec["skills"].AsTable()));
+            ReadSkills(rec["skills"].AsTable()),
+            ReadIds(rec["recipes"].AsTable()),
+            ReadCounts(rec["items"].AsTable()));
+    }
+
+    /// <summary>A Lua list of numbers (sorted, distinct); null when the addon didn't write one.</summary>
+    private static List<int>? ReadIds(LuaTable? t)
+    {
+        if (t is null) return null;
+        var ids = new SortedSet<int>();
+        foreach (var (_, v) in t.Pairs()) if (v.AsInt() is { } id) ids.Add(id);
+        return [.. ids];
+    }
+
+    /// <summary>A Lua table of id = count.</summary>
+    private static Dictionary<int, int>? ReadCounts(LuaTable? t)
+    {
+        if (t is null) return null;
+        var counts = new Dictionary<int, int>();
+        foreach (var (id, v) in t.IntKeyed()) if (v.AsInt() is { } n) counts[id] = n;
+        return counts;
     }
 
     private static List<SkillState>? ReadSkills(LuaTable? t)
