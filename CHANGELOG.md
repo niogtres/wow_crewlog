@@ -2,6 +2,9 @@
 
 What changed in the Crewlog app and addon, newest first.
 
+## 0.9.43 — 2026-12-31
+- App and addon: the website’s guides tick off by themselves what your game data shows: the recipes you know (open your Cooking window once so the addon sees them all) and the fishing pole, baubles, cheese, eggs and clam meat you carry.
+
 ## 0.9.42 — 2026-12-30
 - Addon: going into a dungeon or raid with enemy nameplates off, one line in chat reminds you to turn them on (V), so the run log sees what you kill. `/cl plates` turns the reminder off.
 
