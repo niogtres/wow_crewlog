@@ -2,6 +2,9 @@
 
 What changed in the Crewlog app and addon, newest first.
 
+## 0.9.44 — 2027-01-01
+- Addon: the guides also see the First Aid recipes you know, and the Linen, Wool, Silk, Mageweave and Runecloth and the Expert First Aid book you carry.
+
 ## 0.9.43 — 2026-12-31
 - App and addon: the website’s guides tick off by themselves what your game data shows: the recipes you know (open your Cooking window once so the addon sees them all) and the fishing pole, baubles, cheese, eggs and clam meat you carry.
 
