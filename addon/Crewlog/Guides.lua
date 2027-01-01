@@ -10,8 +10,10 @@ ns.Guides = G
 
 G.BAG_DEBOUNCE = 2
 G.TRADE_DEBOUNCE = 1
--- Fishing poles, Shiny Bauble, Bright Baubles, Alterac Swiss, Giant Egg, Zesty Clam Meat (GuideProgress.cs)
-G.ITEMS = { 6256, 6365, 6366, 6367, 12225, 19022, 19970, 6529, 6532, 8932, 12207, 7974 }
+-- Fishing poles, Shiny Bauble, Bright Baubles, Alterac Swiss, Giant Egg, Zesty Clam Meat; Linen, Wool, Silk,
+-- Mageweave and Runecloth, and the Expert First Aid book (GuideProgress.cs)
+G.ITEMS = { 6256, 6365, 6366, 6367, 12225, 19022, 19970, 6529, 6532, 8932, 12207, 7974,
+  2589, 2592, 4306, 4338, 14047, 16084 }
 
 local function rec() local db, guid = C.db(), C.guid() return db and guid and S.char(db, guid) end
 
