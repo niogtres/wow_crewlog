@@ -153,47 +153,15 @@ GameTooltip.lines = {}
 ns.UI.Tooltip(GameTooltip)
 check(table.concat(GameTooltip.lines, "\n"):find("with Crewlog, live", 1, true), "tooltip shows the live party")
 
--- 10. Colours are opt-in: class colours by default, a per-member palette when switched on.
-local r, g, b = Live.color(BOB)
-check(not db.ui.colors and r == 0.78 and g == 0.61, "default: class colour (Brogg is a warrior)")
-SlashCmdList.CREWLOG("colors")
-local r2 = Live.color(BOB)
-check(db.ui.colors and r2 ~= 0.78, "after /cl colors: palette colour")
-SlashCmdList.CREWLOG("colors")
-check(not db.ui.colors, "/cl colors toggles off again")
-
--- 11. Markers are opt-in and put the nameplate setting back when switched off.
-local plate = H.addPlate("party1")
-H.fire("NAME_PLATE_UNIT_ADDED", "party1")
-check(Live._icons[plate] == nil and H.cvars.nameplateShowFriends == "0", "no marker and no setting change by default")
-H.inCombat = true
-SlashCmdList.CREWLOG("markers")
-check(not db.ui.markers and H.cvars.nameplateShowFriends == "0", "markers can't be switched in combat")
-check(H.chat[#H.chat]:find("can't change markers in combat: try again after the fight.", 1, true), "says why: " .. H.chat[#H.chat])
-H.inCombat = false
-SlashCmdList.CREWLOG("markers")
-check(db.ui.markers and H.cvars.nameplateShowFriends == "1", "markers on: friendly nameplates switched on")
-check(Live._icons[plate] ~= nil, "marker attached to the party member's nameplate")
--- In instances the game's GUIDs can be secret values: they can't be table keys. Treated as unknown: no marker, no error.
-do
-  local SECRET = setmetatable({}, { __tostring = function() return "<secret string>" end })
-  issecretvalue = function(v) return v == SECRET end
-  local realGuid = UnitGUID
-  UnitGUID = function(u) if u == "nameplate2" then return SECRET end return realGuid(u) end
-  local peersMeta = getmetatable(Live.peers)
-  setmetatable(Live.peers, { __index = function(_, k) if k == SECRET then error("attempted to index a table that cannot be indexed with secret keys") end end })
-  local plate2 = H.addPlate("nameplate2")
-  local ok, err = pcall(H.fire, "NAME_PLATE_UNIT_ADDED", "nameplate2")
-  check(ok and (Live._icons[plate2] == nil or not Live._icons[plate2]:IsShown()), "a nameplate with a secret GUID gets no marker and no error: " .. tostring(err))
-  setmetatable(Live.peers, peersMeta)
-  UnitGUID, issecretvalue = realGuid, nil
-end
-SlashCmdList.CREWLOG("markers")
-check(not db.ui.markers and H.cvars.nameplateShowFriends == "0", "markers off: nameplate setting restored")
+-- 10. Crewmates' names in their class colours; crewmate colours and markers are gone, and the friendly nameplates
+-- markers had switched on are put back at the next start.
+local r, g = Live.color(BOB)
+check(r == 0.78 and g == 0.61, "class colour (Brogg is a warrior)")
+check(Live.setMarkers == nil and Live.setColors == nil, "no crewmate colours or markers any more")
+db.ui.markers, db.ui.colors, db.ui.markersCVar = true, true, true
 H.cvars.nameplateShowFriends = "1"
-SlashCmdList.CREWLOG("markers")
-SlashCmdList.CREWLOG("markers")
-check(H.cvars.nameplateShowFriends == "1", "a setting the player had on themselves is left on")
+Live.Start(db, st.guid, st.name)
+check(not db.ui.markers and not db.ui.colors and not db.ui.markersCVar and H.cvars.nameplateShowFriends == "0", "old settings dropped, nameplates back off")
 
 -- 11b. Counters for /cl status: what went out, came back, arrived; refusals with the game's code.
 local ls = Live.stats

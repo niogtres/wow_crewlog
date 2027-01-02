@@ -409,12 +409,7 @@ function Live.list()
   return out
 end
 
--- Colours and markers (both opt-in) ---------------------------------------------------------
-
-local PALETTE = {
-  { 1.00, 0.35, 0.35 }, { 0.30, 0.80, 1.00 }, { 0.47, 0.90, 0.43 }, { 1.00, 0.78, 0.24 },
-  { 0.78, 0.47, 1.00 }, { 1.00, 0.55, 0.78 }, { 1.00, 0.59, 0.24 }, { 0.47, 1.00, 0.90 },
-}
+-- Crewmates' names in their class colours ---------------------------------------------------
 
 local function classColor(classId)
   local file = classId and GetClassInfo and select(2, GetClassInfo(classId))
@@ -423,18 +418,9 @@ local function classColor(classId)
   return 1, 1, 1
 end
 
--- With member colours on: one colour per member, picked by sorted GUID, so everyone sees the same colours.
--- Off (default): the usual class colours.
 function Live.color(guid)
   local peer = Live.peers[guid]
-  if not (db and db.ui and db.ui.colors) then return classColor(peer and peer.classId) end
-  local all = { myGuid }
-  for g in pairs(Live.peers) do all[#all + 1] = g end
-  table.sort(all)
-  for i, g in ipairs(all) do
-    if g == guid then local c = PALETTE[(i - 1) % #PALETTE + 1]; return c[1], c[2], c[3] end
-  end
-  return 1, 1, 1
+  return classColor(peer and peer.classId)
 end
 
 function Live.hex(guid)
@@ -442,76 +428,21 @@ function Live.hex(guid)
   return string.format("|cff%02x%02x%02x", math.floor(r * 255 + 0.5), math.floor(g * 255 + 0.5), math.floor(b * 255 + 0.5))
 end
 
-local icons = {}
-Live._icons = icons -- for tests
-local MARKER = "Interface\\AddOns\\Crewlog\\media\\minimap"
-
-local function attach(unit)
-  if not (C_NamePlate and C_NamePlate.GetNamePlateForUnit) then return end
-  local plate = C_NamePlate.GetNamePlateForUnit(unit)
-  if not plate then return end
-  local g = U.plain(UnitGUID(unit))
-  local ic = icons[plate]
-  if not (db.ui.markers and g and Live.peers[g]) then
-    if ic then ic:Hide() end
-    return
-  end
-  if not ic then
-    ic = CreateFrame("Frame", nil, plate)
-    ic:SetSize(20, 20)
-    ic.tex = ic:CreateTexture(nil, "OVERLAY")
-    ic.tex:SetAllPoints()
-    ic.tex:SetTexture(MARKER)
-    icons[plate] = ic
-  end
-  ic:ClearAllPoints()
-  ic:SetPoint("BOTTOM", plate, "TOP", 0, 4)
-  if db.ui.colors then ic.tex:SetVertexColor(Live.color(g)) else ic.tex:SetVertexColor(1, 1, 1) end
-  ic:Show()
-end
-
-function Live.refreshMarkers()
-  if not (C_NamePlate and C_NamePlate.GetNamePlates) then return end
-  for _, plate in ipairs(C_NamePlate.GetNamePlates() or {}) do
-    local unit = plate.namePlateUnitToken or (plate.UnitFrame and plate.UnitFrame.unit)
-    if unit then attach(unit) end
-  end
-end
-
--- Markers need friendly nameplates. Turning markers on switches them on (out of combat only) and remembers that,
--- so turning markers off puts the setting back the way it was.
-function Live.setMarkers(on)
-  if InCombatLockdown and InCombatLockdown() then
-    U.say("can't change markers in combat: try again after the fight.")
-    return false
-  end
-  db.ui.markers = on or nil
-  if on and GetCVar and GetCVar("nameplateShowFriends") ~= "1" then
-    SetCVar("nameplateShowFriends", "1")
-    db.ui.markersCVar = true
-  elseif not on and db.ui.markersCVar then
-    SetCVar("nameplateShowFriends", "0")
+-- Crewmate colours and markers over crewmates are gone (0.9.45). Markers had switched friendly nameplates on: put
+-- that back the way the player had it (out of combat; otherwise at the next login).
+local function dropMarkers()
+  db.ui.colors, db.ui.markers = nil, nil
+  if db.ui.markersCVar and not (InCombatLockdown and InCombatLockdown()) then
+    if SetCVar then SetCVar("nameplateShowFriends", "0") end
     db.ui.markersCVar = nil
   end
-  Live.refreshMarkers()
-  U.say(on and "markers on: crewmates in your group running Crewlog get a compass over their head (friendly nameplates are on)."
-    or "markers off.")
-  return true
-end
-
-function Live.setColors(on)
-  db.ui.colors = on or nil
-  Live.refreshMarkers()
-  notify()
-  U.say(on and "crewmate colours on: each crewmate in your group gets their own colour (the same for everyone running Crewlog)."
-    or "crewmate colours off: class colours.")
 end
 
 -- Wiring -------------------------------------------------------------------------------------
 
 local frame = CreateFrame("Frame")
 for _, e in ipairs({ "CHAT_MSG_ADDON", "GROUP_ROSTER_UPDATE", "QUEST_LOG_UPDATE", "QUEST_WATCH_UPDATE", "QUEST_ACCEPTED",
-  "QUEST_REMOVED", "NAME_PLATE_UNIT_ADDED", "NAME_PLATE_UNIT_REMOVED" }) do
+  "QUEST_REMOVED" }) do
   frame:RegisterEvent(e)
 end
 frame:SetScript("OnEvent", function(_, event, a1, a2, a3, a4)
@@ -521,11 +452,6 @@ frame:SetScript("OnEvent", function(_, event, a1, a2, a3, a4)
     if a1 == Live.PREFIX then Live.handle(a2 or "", a3, a4) end
   elseif event == "GROUP_ROSTER_UPDATE" then
     Live.onRoster()
-  elseif event == "NAME_PLATE_UNIT_ADDED" then
-    attach(a1)
-  elseif event == "NAME_PLATE_UNIT_REMOVED" then
-    local plate = C_NamePlate and C_NamePlate.GetNamePlateForUnit(a1)
-    if plate and icons[plate] then icons[plate]:Hide() end
   else
     -- quest log changes: the collector updates its snapshot first (0.5 s debounce), so look a moment later
     C_Timer.After(0.6, Live.onQuestLog)
@@ -539,7 +465,7 @@ function Live.Start(theDb, guid, name)
     local ok, res = pcall(C_ChatInfo.RegisterAddonMessagePrefix, Live.PREFIX)
     Live.stats.prefix = ok and res ~= false and res ~= 2 and res ~= 3 -- 1 = already registered: fine
   end
-  Live.listeners[#Live.listeners + 1] = Live.refreshMarkers
+  dropMarkers()
   pruneRelay()
   if ns.Collector and ns.Collector.listeners then
     local L = ns.Collector.listeners

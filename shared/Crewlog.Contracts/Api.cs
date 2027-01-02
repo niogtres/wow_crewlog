@@ -45,14 +45,16 @@ public sealed record SyncRequest(AddonSave Save, string ClientVersion);
 
 /// <summary>
 /// Ack: per character, the highest event seq the server has stored. HarvestAck: unix time of the newest
-/// harvest entry stored. Both go into the Inbox (M3) so the addon can prune.
+/// harvest entry stored. Both go into the Inbox (M3) so the addon can prune. Forget: toons in the upload that their
+/// owner deleted on the website, with the unix time of the deletion; the addon drops them unless played since.
 /// </summary>
 public sealed record SyncResponse(
     IReadOnlyDictionary<string, long> Ack,
     long? HarvestAck,
     DateTimeOffset ServerTime,
     IReadOnlyList<string> Warnings,
-    int Relayed = 0);
+    int Relayed = 0,
+    IReadOnlyDictionary<string, long>? Forget = null);
 
 public sealed record MeResponse(string UserName, string? AvatarUrl, IReadOnlyList<string> Characters);
 

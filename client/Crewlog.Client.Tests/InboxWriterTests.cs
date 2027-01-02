@@ -7,6 +7,29 @@ namespace Crewlog.Client.Tests;
 public class InboxWriterTests
 {
     [Fact]
+    public void Toons_deleted_on_the_website_are_kept_in_the_forget_list_for_a_while()
+    {
+        var flavor = Directory.CreateTempSubdirectory("crewlog-inbox").FullName;
+        try
+        {
+            Directory.CreateDirectory(Path.Combine(flavor, "Interface", "AddOns", "Crewlog_Inbox"));
+            var now = DateTimeOffset.FromUnixTimeSeconds(1800000000);
+            var none = new Dictionary<string, long>();
+            var old = now.AddDays(-InboxWriter.ForgetDays - 1).ToUnixTimeSeconds();
+            InboxWriter.Write(flavor, new SyncResponse(none, null, now, [], Forget: new Dictionary<string, long> { ["Player-1-A"] = now.ToUnixTimeSeconds(), ["Player-1-OLD"] = old }), null, now);
+            // another account's sync, and a refresh of the crew only: the first account's toon stays listed
+            InboxWriter.Write(flavor, new SyncResponse(none, null, now, [], Forget: new Dictionary<string, long> { ["Player-1-B"] = now.ToUnixTimeSeconds() }), null, now);
+            var path = InboxWriter.Write(flavor, new SyncResponse(none, null, now, []), null, now)!;
+            var forget = SavedVariablesParser.ParseFile(path)["Crewlog_Inbox"].AsTable()!["forget"].AsTable()!;
+            Assert.Equal(now.ToUnixTimeSeconds(), forget["Player-1-A"].AsLong());
+            Assert.Equal(now.ToUnixTimeSeconds(), forget["Player-1-B"].AsLong());
+            Assert.True(forget["Player-1-OLD"].IsNil);   // older than ForgetDays: every account has had its chance
+            Assert.DoesNotContain("forget", InboxWriter.Render(none, null, null, now));
+        }
+        finally { Directory.Delete(flavor, true); }
+    }
+
+    [Fact]
     public void Writes_acks_and_crew_and_merges_with_earlier_acks()
     {
         var flavor = Directory.CreateTempSubdirectory("crewlog-inbox").FullName;

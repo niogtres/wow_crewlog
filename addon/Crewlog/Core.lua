@@ -61,6 +61,8 @@ frame:SetScript("OnEvent", function(_, event, ...)
   end
   if event == "PLAYER_LOGIN" then
     if not db then return end
+    local forgot = S.forget(db, U.inbox(), UnitGUID("player"))
+    if forgot > 0 then say(string.format("forgot %d toon%s deleted on crewlog.dk", forgot, forgot == 1 and "" or "s")) end
     C.start(db)
     UI.Start(db)
     ns.Crew.Start(db)
@@ -100,8 +102,6 @@ local HELP = {
   { "/cl sync", "sync now (reloads your UI for a moment; logging out syncs too)" },
   { "/cl status", "what's on and how fresh your crew data is" },
   { "/way Durotar 42.9 69.2", "a map pin from coordinates copied on the website (/cl way … when a waypoint addon owns /way)" },
-  { "/cl colors", "a colour per crewmate in your group" },
-  { "/cl markers", "a compass over crewmates' heads" },
   { "/cl relay", "your syncs also upload crewmates' progress" },
   { "/cl junk", "sell grey items as you open a vendor" },
   { "/cl repair", "repair as you open a vendor" },
@@ -138,9 +138,9 @@ local function status()
   for _, e in ipairs(live) do if ns.Live.fresh(e.peer) then fresh = fresh + 1 end end
   local relayed = 0
   for _ in pairs(db.relay or {}) do relayed = relayed + 1 end
-  say(string.format("group: %s · crewmate colours %s · markers %s · crew upload %s",
+  say(string.format("group: %s · crew upload %s",
     ns.Live.channel() and (fresh .. " with Crewlog, live" .. (#live > fresh and (", " .. (#live - fresh) .. " gone quiet") or "")) or "not in a group",
-    onOff(db.ui.colors), onOff(db.ui.markers), ns.Live.relayOn() and ("on (" .. relayed .. " waiting)") or "off"))
+    ns.Live.relayOn() and ("on (" .. relayed .. " waiting)") or "off"))
   say(string.format("at vendors: sell grey items %s · repair %s · at quest givers: accept %s · turn in %s · quiet %s · crew on quest tooltips %s · hotbar %s · invites only from people you know %s",
     onOff(ns.Vendor.junkOn()), onOff(ns.Vendor.repairOn()), onOff(ns.Givers.acceptOn()), onOff(ns.Givers.turnInOn()), onOff(UI.quietOn()),
     onOff(ns.Tooltips.on()), onOff(ns.Bar.on()), onOff(ns.Invites.on())))
@@ -163,8 +163,6 @@ end
 
 -- Toggles: command -> what it flips.
 local TOGGLES = {
-  colors = function() ns.Live.setColors(not db.ui.colors) end,
-  markers = function() ns.Live.setMarkers(not db.ui.markers) end,
   relay = function() ns.Live.setRelay(not ns.Live.relayOn()) end,
   junk = function() ns.Vendor.setJunk(not ns.Vendor.junkOn()) end,
   repair = function() ns.Vendor.setRepair(not ns.Vendor.repairOn()) end,
@@ -181,7 +179,6 @@ local TOGGLES = {
   pins = function() ns.Pins.setOn(not ns.Pins.on()) end,
   plates = function() ns.Runs.setHint(not ns.Runs.hintOn()) end,
 }
-TOGGLES.colours = TOGGLES.colors
 
 SLASH_CREWLOG1 = "/cl"
 SLASH_CREWLOG2 = "/crewlog"

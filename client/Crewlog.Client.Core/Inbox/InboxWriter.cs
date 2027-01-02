@@ -9,12 +9,15 @@ namespace Crewlog.Client.Core.Inbox;
 /// Writes Interface/AddOns/Crewlog_Inbox/Data.lua (DESIGN §5): the server's acks, so the addon can drop events
 /// that are safely stored, and the journal crew's current quests for the in-game crew view. The game reads the file
 /// on the next /reload or login. Acks are merged with what is already there, so several WoW accounts sharing one
-/// install don't undo each other.
+/// install don't undo each other; so are the toons to forget (deleted on the website), each kept for ForgetDays.
 /// </summary>
 public static class InboxWriter
 {
     public const string AddonFolder = "Crewlog_Inbox";
     public const string FileName = "Data.lua";
+    /// <summary>How long a toon deleted on the website stays in the inbox's forget list: time for every WoW account on
+    /// the install to log in once.</summary>
+    public const int ForgetDays = 60;
 
     /// <summary>WoW flavor folder (…/_anniversary_) from a SavedVariables file (…/WTF/Account/X/SavedVariables/Crewlog.lua).</summary>
     public static string? FlavorDirFromSaveFile(string saveFile)
@@ -32,20 +35,25 @@ public static class InboxWriter
         var path = PathFor(flavorDir);
         if (!Directory.Exists(Path.GetDirectoryName(path))) return null;
 
-        var ack = ReadAck(path, out var harvestAck);
+        var at = now ?? DateTimeOffset.UtcNow;
+        var ack = ReadAck(path, out var harvestAck, out var forget);
         foreach (var (guid, seq) in sync.Ack) ack[guid] = Math.Max(seq, ack.GetValueOrDefault(guid));
         if (sync.HarvestAck is { } h) harvestAck = Math.Max(h, harvestAck ?? 0);
+        foreach (var (guid, t) in sync.Forget ?? new Dictionary<string, long>()) forget[guid] = Math.Max(t, forget.GetValueOrDefault(guid));
+        var oldest = at.AddDays(-ForgetDays).ToUnixTimeSeconds();
+        foreach (var guid in forget.Where(f => f.Value < oldest).Select(f => f.Key).ToList()) forget.Remove(guid);
 
-        var text = Render(ack, harvestAck, crew, now ?? DateTimeOffset.UtcNow);
+        var text = Render(ack, harvestAck, crew, at, forget);
         var tmp = path + ".tmp";
         File.WriteAllText(tmp, text, new UTF8Encoding(false));
         File.Move(tmp, path, overwrite: true);
         return path;
     }
 
-    internal static Dictionary<string, long> ReadAck(string path, out long? harvestAck)
+    internal static Dictionary<string, long> ReadAck(string path, out long? harvestAck, out Dictionary<string, long> forget)
     {
         harvestAck = null;
+        forget = new Dictionary<string, long>(StringComparer.Ordinal);
         var ack = new Dictionary<string, long>(StringComparer.Ordinal);
         try
         {
@@ -55,6 +63,9 @@ public static class InboxWriter
             if (inbox["ack"].AsTable() is { } t)
                 foreach (var (k, v) in t.StringKeyed())
                     if (v.AsLong() is { } seq) ack[k] = seq;
+            if (inbox["forget"].AsTable() is { } f)
+                foreach (var (k, v) in f.StringKeyed())
+                    if (v.AsLong() is { } when) forget[k] = when;
         }
         catch (Exception ex) when (ex is LuaParseException or IOException)
         {
@@ -88,7 +99,8 @@ public static class InboxWriter
         sb.Append(indent).Append("} }");
     }
 
-    public static string Render(IReadOnlyDictionary<string, long> ack, long? harvestAck, InboxResponse? crew, DateTimeOffset now)
+    public static string Render(IReadOnlyDictionary<string, long> ack, long? harvestAck, InboxResponse? crew, DateTimeOffset now,
+        IReadOnlyDictionary<string, long>? forget = null)
     {
         var sb = new StringBuilder();
         sb.AppendLine("-- Written by the Crewlog Windows client on every sync. Do not edit.");
@@ -100,6 +112,14 @@ public static class InboxWriter
         foreach (var (guid, seq) in ack.OrderBy(a => a.Key, StringComparer.Ordinal))
             sb.Append("    [").Append(Str(guid)).Append("] = ").Append(seq).AppendLine(",");
         sb.AppendLine("  },");
+        if (forget is { Count: > 0 })
+        {
+            // Toons deleted on the website, with the time of the deletion (Store.lua's S.forget).
+            sb.AppendLine("  forget = {");
+            foreach (var (guid, t) in forget.OrderBy(f => f.Key, StringComparer.Ordinal))
+                sb.Append("    [").Append(Str(guid)).Append("] = ").Append(t).AppendLine(",");
+            sb.AppendLine("  },");
+        }
         if (crew is not null)
         {
             sb.AppendLine("  journals = {");

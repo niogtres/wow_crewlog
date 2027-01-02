@@ -76,6 +76,28 @@ function S.prune(db, inbox)
   return droppedEv, droppedH
 end
 
+-- Toons deleted on the website (inbox.forget[guid] = unix time of the deletion): drop their record and unsent
+-- events, so the app stops sending them. Never the toon being played, nor one played after it was deleted: that
+-- toon still exists, and its next sync brings it back.
+function S.forget(db, inbox, playing)
+  if type(inbox) ~= "table" or type(inbox.forget) ~= "table" then return 0 end
+  local gone, n = {}, 0
+  for guid, t in pairs(inbox.forget) do
+    local rec = db.chars[guid]
+    if rec and guid ~= playing and (tonumber(rec.lastSeen) or 0) <= (tonumber(t) or 0) then
+      db.chars[guid] = nil
+      gone[guid] = true
+      n = n + 1
+    end
+  end
+  if n > 0 then
+    local kept = {}
+    for _, ev in ipairs(db.events) do if not gone[ev.c] then kept[#kept + 1] = ev end end
+    db.events = kept
+  end
+  return n
+end
+
 function S.pendingCount(db)
   local n = 0
   for _ in pairs(db.harvest.quests) do n = n + 1 end
