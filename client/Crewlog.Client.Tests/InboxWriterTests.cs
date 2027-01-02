@@ -7,6 +7,23 @@ namespace Crewlog.Client.Tests;
 public class InboxWriterTests
 {
     [Fact]
+    public void Writes_where_each_quest_is_done_for_the_trackers_zone_focus()
+    {
+        var crew = new InboxResponse(DateTimeOffset.UtcNow, [], QuestZones: new Dictionary<int, InboxQuestZones>
+        {
+            [792] = new([1411, 1413], 1411),
+            [5] = new([], null),
+        });
+        var path = Path.Combine(Directory.CreateTempSubdirectory("crewlog-qz").FullName, "Data.lua");
+        File.WriteAllText(path, InboxWriter.Render(new Dictionary<string, long>(), null, crew, DateTimeOffset.UtcNow));
+        var zones = SavedVariablesParser.ParseFile(path)["Crewlog_Inbox"].AsTable()!["questZones"].AsTable()!;
+        var q = zones[792].AsTable()!;
+        Assert.Equal(1413, q["work"].AsTable()![2].AsInt());
+        Assert.Equal(1411, q["turnIn"].AsInt());
+        Assert.True(zones[5].AsTable()!["turnIn"].IsNil);
+    }
+
+    [Fact]
     public void Toons_deleted_on_the_website_are_kept_in_the_forget_list_for_a_while()
     {
         var flavor = Directory.CreateTempSubdirectory("crewlog-inbox").FullName;

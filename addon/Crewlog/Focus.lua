@@ -1,7 +1,9 @@
 -- Quest zone focus: the quest tracker shows the quests of the zone you're in and nothing else. Once with
 -- /cl focus (or the compass menu); opt-in, it does it by itself each time you come into another zone.
--- A quest counts for the zone when the game puts it on the zone's map (C_QuestLog.GetQuestsOnMap), or files it under
--- the zone's header in the quest log with no work left elsewhere. (Not the log's isOnMap: that follows the world map's last map, not where you are.)
+-- A quest counts for the zone when the game puts it on the zone's map (C_QuestLog.GetQuestsOnMap), when Crewlog's
+-- quest data (the Inbox's questZones, from the app) puts its objectives here (or, with nothing left to do, whoever
+-- takes it in), or when the log files it under the zone's header and nothing says its work is elsewhere.
+-- (Not the log's isOnMap: that follows the world map's last map, not where you are.)
 local _, ns = ...
 local U = ns.U
 local Focus = {}
@@ -59,14 +61,34 @@ local function workLeft(id)
   return false
 end
 
---- The quests in your log: { id, title, inZone, why } in log order, for the zone called zoneName (its map, and the
---- map you're on). The log files a quest under its quest giver's zone (Deepmoss Spider Eggs under the Barrens: Mebok
---- is in Ratchet, the eggs in Stonetalon): under the zone's heading, a quest with work left counts only when the game
---- also pins it on the zone's map. Handing in, or nothing to do but talk, counts by the heading alone.
+local function mapName(m)
+  local info = m and C_Map and C_Map.GetMapInfo and C_Map.GetMapInfo(m)
+  return info and info.name or ("map " .. tostring(m))
+end
+
+local function has(list, v)
+  for _, x in ipairs(type(list) == "table" and list or {}) do if x == v then return true end end
+  return false
+end
+
+local function names(list)
+  local out = {}
+  for _, m in ipairs(list) do out[#out + 1] = mapName(m) end
+  return table.concat(out, " and ")
+end
+
+--- The quests in your log: { id, title, inZone, why, skip } in log order, for the zone called zoneName (its map, and
+--- the map you're on). The log files a quest under its quest giver's zone (Deepmoss Spider Eggs under the Barrens:
+--- Mebok is in Ratchet, the eggs in Stonetalon), and the game doesn't pin every quest on the map: so a quest counts
+--- when the game pins it here, or when Crewlog's quest data puts its work here (or, with nothing left to do, its
+--- turn-in); under the zone's heading it counts unless the data or the game says its work is elsewhere.
 function Focus.questsFor(zoneName, ...)
   local Q, out, header = C_QuestLog, {}, nil
+  local zoneMap = (...)
   local mapped = onMaps(...)
   local canMap = Q.GetQuestsOnMap ~= nil and select("#", ...) > 0
+  local inbox = U.inbox()
+  local data = inbox and type(inbox.questZones) == "table" and inbox.questZones or {}
   local n = Q.GetNumQuestLogEntries() or 0
   for i = 1, n do
     local info = Q.GetInfo(i)
@@ -74,10 +96,18 @@ function Focus.questsFor(zoneName, ...)
       header = info.title
     elseif info and info.questID and info.questID > 0 and not info.isHidden then
       local id, why, skip = info.questID, nil, nil
+      local left, qz = workLeft(id), data[info.questID]
+      -- What Crewlog's data knows: where the work is while there is some, else where it's taken in.
+      local where = qz and ((left and #(qz.work or {}) > 0 and qz.work) or (not left and qz.turnIn and { qz.turnIn })) or nil
+      local underHere = zoneName ~= nil and header == zoneName
       if mapped[id] then
         why = "on map " .. mapped[id]
-      elseif zoneName ~= nil and header == zoneName then
-        if canMap and workLeft(id) then skip = "under " .. header .. " in the log, but its work isn't on this map"
+      elseif where and zoneMap and has(where, zoneMap) then
+        why = left and "its objectives are here" or "you hand it in here"
+      elseif underHere and where then
+        skip = string.format("listed under %s, but %s %s", header, left and "its objectives are in" or "you hand it in in", names(where))
+      elseif underHere then
+        if canMap and left then skip = "under " .. header .. " in the log, but its work isn't on this map"
         else why = "under " .. header .. " in the log" end
       end
       out[#out + 1] = { id = id, title = info.title, inZone = why ~= nil, why = why, skip = skip }
@@ -134,18 +164,30 @@ function Focus.run(quiet)
     if not quiet then say("none of your quests are in " .. (zoneName or "this zone") .. ": the quest tracker stays as it was.") end
     return nil
   end
-  local watched, added, removed = watchedSet(), 0, 0
+  local watched, added, removed, skipped = watchedSet(), {}, {}, {}
   for _, q in ipairs(quests) do
-    if q.inZone and not watched[q.id] then Q.AddQuestWatch(q.id); added = added + 1
-    elseif not q.inZone and watched[q.id] then Q.RemoveQuestWatch(q.id); removed = removed + 1 end
+    if q.inZone and not watched[q.id] then Q.AddQuestWatch(q.id); added[#added + 1] = q.title or q.id
+    elseif not q.inZone and watched[q.id] then Q.RemoveQuestWatch(q.id); removed[#removed + 1] = q
+    end
+    if q.skip then skipped[#skipped + 1] = q end
   end
-  if added + removed == 0 then
+  if #added + #removed == 0 then
     if not quiet then say(string.format("the quest tracker already shows just %s's %d quest%s.", zoneName or "this zone", here, here == 1 and "" or "s")) end
     return here
   end
   if not (quiet and db and db.ui.quiet) then
-    say(string.format("tracking %d quest%s in %s%s.", here, here == 1 and "" or "s", zoneName or "this zone",
-      removed > 0 and string.format(" (%d elsewhere untracked)", removed) or ""))
+    -- Quests the log files under this zone but whose work is elsewhere: said first, so the summary comes last.
+    if #skipped > 0 then
+      local parts = {}
+      for _, q in ipairs(skipped) do parts[#parts + 1] = (q.title or q.id) .. " (" .. q.skip .. ")" end
+      say("not tracked: " .. table.concat(parts, "; ") .. ".")
+    end
+    local gone = {}
+    for _, q in ipairs(removed) do if not q.skip then gone[#gone + 1] = q.title or q.id end end
+    say(string.format("tracking %d quest%s in %s%s%s%s.", here, here == 1 and "" or "s", zoneName or "this zone",
+      #removed > 0 and string.format(" (%d elsewhere untracked)", #removed) or "",
+      #added > 0 and (": added " .. table.concat(added, ", ")) or "",
+      #gone > 0 and ("; untracked " .. table.concat(gone, ", ")) or ""))
   end
   return here
 end
@@ -165,7 +207,9 @@ local function later()
   pending = true
   -- The quest log's map flags catch up a moment after the zone changes.
   local after = C_Timer and C_Timer.After
-  local function go() pending = nil; if Focus.autoOn() then Focus.run(true) end end
+  -- A second look a little later: the game pins some quests on the new map only after a few seconds.
+  local function again() if Focus.autoOn() and not (InCombatLockdown and InCombatLockdown()) then Focus.run(true) end end
+  local function go() pending = nil; if Focus.autoOn() then Focus.run(true); if after then after(6, again) end end end
   if after then after(2, go) else go() end
 end
 

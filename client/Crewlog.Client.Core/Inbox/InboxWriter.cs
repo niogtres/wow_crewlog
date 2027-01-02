@@ -191,6 +191,18 @@ public static class InboxWriter
                 }
                 sb.AppendLine("  },");
             }
+            if (crew.QuestZones is { Count: > 0 } zones)
+            {
+                // Where the quests in your toons' logs are done (zone uiMaps), for the quest tracker's zone focus (Focus.lua).
+                sb.AppendLine("  questZones = {");
+                foreach (var (id, z) in zones.OrderBy(z => z.Key))
+                {
+                    sb.Append("    [").Append(id).Append("] = { work = { ").Append(string.Join(", ", z.Work)).Append(" }");
+                    if (z.TurnIn is { } t) sb.Append(", turnIn = ").Append(t);
+                    sb.AppendLine(" },");
+                }
+                sb.AppendLine("  },");
+            }
             if (crew.RelayKeys is { Count: > 0 } keys)
             {
                 // The keys this PC's own toons sign their live snapshots with, so crewmates can relay them (Live.lua).

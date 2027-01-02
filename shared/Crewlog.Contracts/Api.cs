@@ -89,7 +89,12 @@ public sealed record JournalInfo(Guid Id, string Title, string OwnerName, bool I
 /// <remarks>RelayKeys (0.9.0+): per own toon whose owner lets crewmates relay its progress, the hex key its addon signs
 /// live snapshots with. Only sent to the owner's own PCs.</remarks>
 public sealed record InboxResponse(DateTimeOffset GeneratedAt, IReadOnlyList<InboxJournal> Journals, IReadOnlyList<InboxNext>? Next = null,
-    IReadOnlyList<InboxToonRoute>? Routes = null, IReadOnlyDictionary<string, string>? RelayKeys = null);
+    IReadOnlyList<InboxToonRoute>? Routes = null, IReadOnlyDictionary<string, string>? RelayKeys = null,
+    IReadOnlyDictionary<int, InboxQuestZones>? QuestZones = null);
+
+/// <summary>Where a quest in one of your toons' logs is done, as zone uiMap ids: its objectives (Work) and whoever
+/// takes it in (TurnIn). The in-game quest tracker uses it to pick the quests of the zone you come into.</summary>
+public sealed record InboxQuestZones(IReadOnlyList<int> Work, int? TurnIn);
 
 /// <summary>A toon's own route ("Just me" in game): its quests and pick-ups, the website's toon page map.</summary>
 public sealed record InboxToonRoute(string Guid, InboxRoute Route);

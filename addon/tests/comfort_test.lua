@@ -177,6 +177,33 @@ st.map = 1456   -- Thunder Bluff: none of these quests
 F.run(false)
 check(#watches == 3 and last():find("none of your quests", 1, true), "no quests here: the tracker stays as it was")
 
+-- Crewlog's quest data (the Inbox's questZones): a quest the game doesn't pin but whose objectives are here counts,
+-- and one filed under this zone whose objectives the data puts elsewhere doesn't; chat says which and why.
+st.map = 1411
+Crewlog_Inbox = { questZones = {
+  [3] = { work = { 1411 }, turnIn = 1412 },   -- Rite of Strength, filed under Mulgore: its objectives are in Durotar
+  [6] = { work = { 1412 } },                  -- Spider Eggs, filed under Durotar: its eggs are in Mulgore
+  [2] = { work = {}, turnIn = 1411 },         -- no objective positions known: the log's heading decides
+} }
+local riteObjs = st.log[6].objs
+st.log[6].objs = { { 0, 1, false } }   -- Rite of Strength with its objective still to do
+watches = {}
+F.run(false)
+set = {}
+for _, w in ipairs(watches) do set[w] = true end
+check(set[1] and set[2] and set[3] and set[4] and not set[6] and not set[5], "the data adds a quest the game doesn't pin here")
+check(last():find("tracking 4 quests in Durotar: added", 1, true) and last():find("Rite of Strength", 1, true), "says which quests it added: " .. last())
+check(H.chat[#H.chat - 1]:find("not tracked: Spider Eggs (listed under Durotar, but its objectives are in Mulgore)", 1, true),
+  "says why a quest filed here isn't tracked: " .. H.chat[#H.chat - 1])
+n0 = #H.chat
+SlashCmdList.CREWLOG("focus why")
+said = table.concat(H.chat, " | ", n0 + 1)
+check(said:find("Rite of Strength: its objectives are here", 1, true), "/cl focus why names the data as the reason")
+Crewlog_Inbox = nil
+st.log[6].objs = riteObjs
+st.map = 1456
+watches = { 4, 2, 1 }
+
 check(not F.autoOn(), "following the zone is off to start")
 SlashCmdList.CREWLOG("autofocus")
 check(F.autoOn(), "/cl autofocus turns it on")
