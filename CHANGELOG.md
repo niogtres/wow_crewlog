@@ -2,6 +2,11 @@
 
 What changed in the Crewlog app and addon, newest first.
 
+## 0.9.45 — 2027-01-02
+- App and addon: a toon you delete on the website stays deleted: the addon forgets it at your next login, unless you play it again, and then it comes back by itself.
+- App and addon: the quest tracker's zone focus leaves out fewer quests: besides the game's own map, it knows from Crewlog's quest data where each quest's objectives and turn-in are, looks again a few seconds after you arrive, and says in chat which quests it added or untracked, and which quests filed under the zone it left out and why.
+- Addon: crewmate colours and markers over crewmates are gone; if markers had turned friendly nameplates on, they go back off.
+
 ## 0.9.44 — 2027-01-01
 - Addon: the guides also see the First Aid recipes you know, and the Linen, Wool, Silk, Mageweave and Runecloth and the Expert First Aid book you carry.
 
